@@ -4,9 +4,9 @@
  * - Totals are always grouped by currency; converted totals require a user-entered rate.
  * - Recurring occurrences have deterministic IDs so generation is idempotent.
  */
-import { addDays, addMonths, monthKey, type ISODate } from '../../core/dates';
+import { addDays, addMonths, daysInMonth, diffDays, monthKey, type ISODate } from '../../core/dates';
 import { addMinor, convertMinor } from '../../core/money';
-import type { Account, FxRate, Recurring, Transaction } from '../../db/types';
+import type { Account, Budget, FxRate, Recurring, Transaction } from '../../db/types';
 
 export function accountBalance(acc: Account, txs: Transaction[]): number {
   let bal = acc.openingMinor;
@@ -147,4 +147,60 @@ export function filterTx(txs: Transaction[], f: TxFilter, categoryName: (id?: st
     }
     return true;
   });
+}
+
+/** Days of history required before pace warnings are shown. */
+export const PACE_MIN_DAYS = 14;
+
+export interface PaceStatus {
+  currency: string;
+  budget: number;
+  spent: number;
+  /** share of the budget already spent (0..∞) */
+  spentRatio: number;
+  /** share of the month already over, counting today (0..1) */
+  elapsedRatio: number;
+  remainingRatio: number;
+  /** spend projected to month end at the current daily rate */
+  projected: number;
+  overPace: boolean;
+  /** budgeted categories that are individually on pace to exceed */
+  categories: { categoryId: string; budget: number; spent: number; projected: number }[];
+}
+
+/**
+ * Simple ratio math, no ML: compare the share of the monthly budget spent with the share of
+ * the month that has passed. Only budgeted categories count. Returns [] until there are at
+ * least PACE_MIN_DAYS days of transaction history.
+ */
+export function spendingPace(txs: Transaction[], budgets: Budget[], today: ISODate): PaceStatus[] {
+  if (!txs.length || !budgets.length) return [];
+  const first = txs.reduce((min, t) => (t.date < min ? t.date : min), txs[0]!.date);
+  if (diffDays(today, first) + 1 < PACE_MIN_DAYS) return [];
+  const month = monthKey(today);
+  const y = Number(today.slice(0, 4));
+  const m = Number(today.slice(5, 7));
+  const dim = daysInMonth(y, m);
+  const day = Number(today.slice(8, 10));
+  const elapsedRatio = day / dim;
+  const mtx = inMonth(txs, month);
+  const out: PaceStatus[] = [];
+  for (const currency of [...new Set(budgets.map((b) => b.currency))].sort()) {
+    const byCat = spendingByCategory(mtx, currency);
+    let budget = 0;
+    let spent = 0;
+    const categories: PaceStatus['categories'] = [];
+    for (const b of budgets.filter((x) => x.currency === currency)) {
+      const s = byCat.get(b.categoryId) ?? 0;
+      budget = addMinor(budget, b.amountMinor);
+      spent = addMinor(spent, s);
+      const projected = Math.round(s / elapsedRatio);
+      if (b.amountMinor > 0 && projected > b.amountMinor && s / b.amountMinor > elapsedRatio) categories.push({ categoryId: b.categoryId, budget: b.amountMinor, spent: s, projected });
+    }
+    if (budget <= 0) continue;
+    const spentRatio = spent / budget;
+    const projected = Math.round(spent / elapsedRatio);
+    out.push({ currency, budget, spent, spentRatio, elapsedRatio, remainingRatio: 1 - elapsedRatio, projected, overPace: spentRatio > elapsedRatio && projected > budget, categories: categories.sort((a, b) => b.projected / b.budget - a.projected / a.budget) });
+  }
+  return out;
 }

@@ -35,6 +35,36 @@ Hiding a module keeps all its data. Deleting a module's data asks you to type a 
 
 If the passphrase is wrong or the file is damaged, you see a clear message and nothing is changed. Restoring the same backup twice is detected and adds nothing. **If you forget the passphrase, the backup cannot be opened by anyone.**
 
+## Life timeline
+
+**Plan → Life timeline → Add milestone.** Give it a type (wedding, travel, home, baby…), an optional target date, an optional savings goal and the habits that move it forward. Savings progress comes from a Finance account in the same currency, or from an amount you type. Wedding plans from the Wedding Planner appear automatically. Switch between **Cards** (scroll sideways) and **List**.
+
+## Shagun network
+
+**Plan → Shagun network → Add person.** Add birthdays and anniversaries (the year is optional and only used to show age), then open the person to record gifts **given** or **received**. LifeTrack shows the balance and a suggested next gift: if their latest gift came after yours it suggests returning at least that amount, otherwise it repeats your last gift; INR amounts include the customary ₹1. Occasions within 7 days show a red badge in the menu and on the dashboard (and on the app icon where the system supports badges).
+
+## Family mode (two people, no server)
+
+1. Both: **Plan → Family**, enter your name, choose what to share (grocery lists and wedding budget are on; your habits are off until you turn them on).
+2. Agree a family passphrase in person (10+ characters).
+3. Sender: **Create sync packet** → **Show QR codes** (they cycle automatically) or **Download file**.
+4. Receiver: **Scan QR codes** with the camera (or choose the `.ltfamily` file) → enter the passphrase → check the preview → **Apply update**.
+5. Repeat in the other direction to sync both ways. Records are matched by ID and the received copy wins; deletions are not synced.
+
+## Spending pace (Finance)
+
+Set monthly budgets in **Finance → Budgets**. After two weeks of transactions, the Overview and dashboard warn when you are spending faster than the month is passing, e.g. "You're 65% through your budget with 40% of the month remaining."
+
+## Grocery price memory
+
+Add a **Store** in a list's settings (pencil icon). Whenever you type an actual price, LifeTrack remembers it with the date and store. Next time, the item editor shows the last price, warns if the new one is higher (per unit when pack sizes differ) and opens a full **Price history**. The Groceries page compares this month's shopping total with last month's.
+
+## Widgets and shortcuts
+
+- **Windows 11 (Edge, installed app):** open the Widgets board → add *Today's habits* or *Budget status*.
+- **Android:** long-press the LifeTrack icon for shortcuts to *Today*, *Timeline* and *Shagun*. Android does not show web-app widgets.
+- **iPhone/iPad:** web apps cannot have widgets on iOS. The Home Screen icon shows a badge for upcoming occasions once notifications are allowed.
+
 ## Reminders (honest limits)
 
 Web apps cannot reliably wake up in the background, especially on iPhone. LifeTrack offers:

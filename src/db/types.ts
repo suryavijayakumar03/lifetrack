@@ -228,6 +228,8 @@ export interface GroceryList {
   kind: 'household' | 'store' | 'market' | 'occasion' | 'week' | 'other';
   country: string; // pack id: 'IN','US','GB','JP','AE' or 'GENERIC' or any ISO code (falls back to generic)
   currency: string;
+  /** Where this list is usually bought; saved with every price entered (price memory). */
+  store?: string;
   archivedAt?: string;
   order: number;
   createdAt: string;
@@ -281,4 +283,82 @@ export interface PriceRecord {
   qty: number;
   unit: string;
   date: ISODate;
+  /** Store name at the time the price was recorded (v3+). */
+  store?: string;
+}
+
+// ---------- Life milestones (cross-module, v3) ----------
+export type MilestoneKind = 'wedding' | 'travel' | 'home' | 'baby' | 'education' | 'career' | 'vehicle' | 'retirement' | 'health' | 'custom';
+export interface Milestone {
+  id: string;
+  title: string;
+  kind: MilestoneKind;
+  /** Target date. Optional: some goals have no fixed date yet. */
+  date?: ISODate;
+  emoji?: string;
+  notes?: string;
+  /** Habits that move this milestone forward. */
+  habitIds: string[];
+  /** Savings goal. Progress comes from a linked Finance account balance, or a manual amount. */
+  savings?: { targetMinor: number; currency: string; accountId?: string; savedMinor?: number };
+  /** Links a milestone to a Wedding Planner plan. */
+  weddingId?: string;
+  doneAt?: string;
+  order: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ---------- Shagun network (v3) ----------
+export interface ContactDate {
+  id: string;
+  kind: 'birthday' | 'anniversary' | 'other';
+  label?: string;
+  month: number; // 1-12
+  day: number; // 1-31
+  year?: number;
+}
+export interface Contact {
+  id: string;
+  name: string;
+  relation?: string;
+  notes?: string;
+  dates: ContactDate[];
+  createdAt: string;
+  updatedAt: string;
+}
+export interface Gift {
+  id: string;
+  contactId: string;
+  direction: 'given' | 'received';
+  /** Cash value in minor units. Item gifts may record an estimated value. */
+  amountMinor: number;
+  currency: string;
+  occasion: string;
+  date: ISODate;
+  item?: string;
+  note?: string;
+  createdAt: string;
+}
+
+// ---------- Family mode (v3) ----------
+/** A read-only snapshot of a family member's shared data, received via an encrypted packet. */
+export interface PartnerHabit {
+  name: string;
+  emoji?: string;
+  color: string;
+  kind: 'check' | 'numeric';
+  target: number;
+  unit?: string;
+  streak: number;
+  rate30: number;
+  /** Last 14 days: date -> value */
+  recent: Record<string, number>;
+}
+export interface Partner {
+  id: string; // the member's random id
+  name: string;
+  syncedAt: string;
+  packetCreatedAt: string;
+  habits?: PartnerHabit[];
 }

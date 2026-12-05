@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import Dexie from 'dexie';
-import { db, LifeTrackDB, setDB, SCHEMA_V1 } from '../../src/db/db';
+import { db, LifeTrackDB, setDB, SCHEMA_V1, SCHEMA_VERSION } from '../../src/db/db';
 import { collectPayload, createEncryptedBackup, restorePayload, validatePayload } from '../../src/core/backup';
 import { decryptBackup, encryptBackup, parseEnvelope, BackupError } from '../../src/core/crypto';
 
@@ -105,7 +105,7 @@ describe('schema migration', () => {
     expect(h?.schedules).toEqual([{ from: '2025-05-01', schedule: { type: 'days', days: [1, 3] } }]);
     expect(h?.startDate).toBe('2025-05-01');
     expect(await next.transactions.count()).toBe(1);
-    expect(next.verno).toBe(2);
+    expect(next.verno).toBe(SCHEMA_VERSION);
     expect(await next.prices.count()).toBe(0);
   });
   it('restores a v1 backup payload into the v2 schema', async () => {

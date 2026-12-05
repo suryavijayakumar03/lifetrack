@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Plus, Copy, Archive, Share2, Download, Trash2, Check, ShoppingCart, History, Wallet, ChevronLeft, Pencil, Tags, Globe } from 'lucide-react';
+import { Plus, Copy, Archive, Share2, Download, Trash2, Check, ShoppingCart, History, Wallet, ChevronLeft, Pencil, Tags, Globe, TrendingUp, TrendingDown, LineChart, Store } from 'lucide-react';
 import { db } from '../../db/db';
 import type { GroceryItem, GroceryList, GroceryTrip } from '../../db/types';
 import { useApp } from '../../app/context';
@@ -10,7 +10,7 @@ import { t } from '../../i18n';
 import { Badge, Button, Card, EmptyState, Field, IconButton, Input, Modal, PageHeader, Select, Tabs, Textarea, cx } from '../../ui/kit';
 import { useToast } from '../../ui/toast';
 import { buildCatalogue, categoryName, displayName, packFor, searchCatalogue, PACKS, type Suggestion } from './catalogue';
-import { addItem, changeListCountry, completeTrip, createList, duplicateList, groceryTotals, lastPrice, listAsCSV, listAsText, previewTripExpense, saveTripExpense, type FinancePreview } from './repo';
+import { addItem, changeListCountry, comparePrice, completeTrip, createList, duplicateList, groceryTotals, lastPrice, listAsCSV, listAsText, monthOverMonth, previewTripExpense, previousPrice, priceHistory, recordPrice, saveTripExpense, type FinancePreview } from './repo';
 import { allCurrencies, formatMoneyInput } from '../../core/money';
 import { UNIT_IDS, canConvert, convert, formatQuantity, parseQuantity, UNITS } from '../../core/units';
 import { newId, nowISO } from '../../core/ids';
@@ -21,6 +21,38 @@ import { MoneyField } from '../finance/FinancePage';
 const KINDS: GroceryList['kind'][] = ['week', 'household', 'store', 'market', 'occasion', 'other'];
 const REGIONS = ['GENERIC', ...PACK_COUNTRIES, 'FR', 'DE', 'AU', 'CA', 'SG', 'SA', 'NG'];
 
+/** Month-over-month grocery spend from completed trips. */
+export function MonthComparison({ compact }: { compact?: boolean }) {
+  const trips = useLiveQuery(() => db.groceryTrips.toArray(), []);
+  const { today, money } = useApp();
+  if (!trips) return null;
+  const rows = monthOverMonth(trips, today);
+  if (!rows.length) return null;
+  return (
+    <div className={cx(!compact && 'card p-4 mb-4')} aria-label={t('grocery.mom.title')}>
+      {!compact && <h2 className="font-semibold mb-2">{t('grocery.mom.title')}</h2>}
+      <ul className="space-y-1.5">
+        {rows.map((r) => {
+          const up = r.change !== null && r.change > 0;
+          const Icon = up ? TrendingUp : TrendingDown;
+          return (
+            <li key={r.currency} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm">
+              <span><span className="muted">{t('grocery.mom.thisMonth')}</span> <strong className="tabular-nums">{money(r.thisMonth, r.currency)}</strong></span>
+              <span><span className="muted">{t('grocery.mom.lastMonth')}</span> <span className="tabular-nums">{money(r.lastMonth, r.currency)}</span></span>
+              {r.change !== null && (
+                <span className={cx('inline-flex items-center gap-1 tabular-nums', up ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400')}>
+                  <Icon size={14} /> {t(up ? 'grocery.mom.up' : 'grocery.mom.down', { pct: Math.abs(Math.round(r.change * 100)) })}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {!compact && <p className="text-xs muted mt-2">{t('grocery.mom.hint')}</p>}
+    </div>
+  );
+}
+
 export function GroceryWidget() {
   const lists = useLiveQuery(() => db.groceryLists.orderBy('order').toArray(), []);
   const items = useLiveQuery(() => db.groceryItems.toArray(), []);
@@ -28,6 +60,8 @@ export function GroceryWidget() {
   const live = lists.filter((l) => !l.archivedAt);
   if (!live.length) return <p className="muted text-sm">{t('grocery.widgetEmpty')}</p>;
   return (
+    <>
+    <div className="mb-3"><MonthComparison compact /></div>
     <ul className="space-y-2">
       {live.slice(0, 4).map((l) => {
         const its = items.filter((i) => i.listId === l.id);
@@ -42,6 +76,7 @@ export function GroceryWidget() {
         );
       })}
     </ul>
+    </>
   );
 }
 
@@ -188,6 +223,7 @@ export function GroceryPage() {
         <EmptyState icon={<ShoppingCart size={28} />} title={t('grocery.emptyTitle')} body={t('grocery.emptyBody')} action={<Button variant="primary" onClick={() => setCreating(true)}>{t('grocery.newList')}</Button>} />
       ) : (
         <>
+          <MonthComparison />
           <div className="grid sm:grid-cols-2 gap-3">
             {shown.map((l) => {
               const its = items.filter((i) => i.listId === l.id);
@@ -196,7 +232,7 @@ export function GroceryPage() {
                 <article key={l.id} className="card p-4 flex flex-col gap-2">
                   <Link to={`/grocery/${l.id}`} className="block">
                     <h2 className="font-semibold text-lg truncate" dir="auto">{l.name}</h2>
-                    <p className="text-xs muted">{t(`grocery.kind.${l.kind}`)} · {regionName(l.country)} · {l.currency}</p>
+                    <p className="text-xs muted">{t(`grocery.kind.${l.kind}`)} · {regionName(l.country)} · {l.currency}{l.store ? ` · ${l.store}` : ''}</p>
                   </Link>
                   <p className="text-sm">{t('grocery.progress', { done: tot.checked, total: tot.count })} · {t('grocery.est')} {money(tot.estMinor, l.currency)}</p>
                   <div className="flex gap-1 mt-auto">
@@ -222,7 +258,11 @@ function ItemEditor({ item, list, onClose }: { item: GroceryItem; list: GroceryL
   const fmt = (m?: number) => (m === undefined ? '' : formatMoneyInput(m, list.currency, decimalSep));
   const [d, setD] = useState({ name: item.name, qty: formatQuantity(item.qty, prefs.numberLocale), unit: item.unit, category: item.category, brand: item.brand ?? '', notes: item.notes ?? '', est: fmt(item.estMinor), actual: fmt(item.actualMinor), packQty: item.packSize ? String(item.packSize.qty) : '', packUnit: item.packSize?.unit ?? 'g' });
   const [err, setErr] = useState<string | null>(null);
-  const last = useLiveQuery(() => lastPrice(item, list.currency), [item.id]);
+  const [history, setHistory] = useState(false);
+  const toast = useToast();
+  const { today } = useApp();
+  const last = useLiveQuery(() => previousPrice(item, list.currency, today), [item.id, today]);
+  const actualParsed = d.actual ? parse(d.actual, list.currency) : null;
   const qty = parseQuantity(d.qty, decimalSep);
   const packQty = d.packQty ? parseQuantity(d.packQty, decimalSep) : null;
   const pack = packQty && !UNITS[d.packUnit]?.dim.includes('package') ? { qty: packQty, unit: d.packUnit } : undefined;
@@ -233,7 +273,14 @@ function ItemEditor({ item, list, onClose }: { item: GroceryItem; list: GroceryL
     if (!d.name.trim()) return setErr(t('err.required'));
     if (qty === null) return setErr(t('grocery.err.qty'));
     if (!est.ok || !act.ok || (est.minor ?? 0) < 0 || (act.minor ?? 0) < 0) return setErr(t('money.err.invalid'));
-    await db.groceryItems.update(item.id, { name: cleanText(d.name, 120).trim(), qty, unit: d.unit, category: d.category, brand: d.brand ? cleanText(d.brand, 60) : undefined, notes: d.notes ? cleanText(d.notes, 300) : undefined, estMinor: est.minor, actualMinor: act.minor, packSize: pack });
+    const patch = { name: cleanText(d.name, 120).trim(), qty, unit: d.unit, category: d.category, brand: d.brand ? cleanText(d.brand, 60) : undefined, notes: d.notes ? cleanText(d.notes, 300) : undefined, estMinor: est.minor, actualMinor: act.minor, packSize: pack };
+    await db.groceryItems.update(item.id, patch);
+    // Price memory: remember the actual price with today's date and the list's store.
+    if (act.minor !== undefined && act.minor !== item.actualMinor) {
+      await recordPrice({ ...item, ...patch }, list, today);
+      const ch = last ? comparePrice(act.minor, qty, d.unit, last) : null;
+      if (ch?.up) toast(t('grocery.priceUpToast', { name: patch.name, pct: Math.max(1, Math.round(ch.change * 100)) }), { tone: 'error' });
+    }
     onClose();
   };
   return (
@@ -256,13 +303,58 @@ function ItemEditor({ item, list, onClose }: { item: GroceryItem; list: GroceryL
         <MoneyField label={t('grocery.estPrice')} currency={list.currency} value={d.est} onChange={(v) => setD({ ...d, est: v })} />
         <MoneyField label={t('grocery.actualPrice')} currency={list.currency} value={d.actual} onChange={(v) => setD({ ...d, actual: v })} />
         {last && (
-          <div className="col-span-2 text-sm rounded-xl surface-2 px-3 py-2 flex items-center justify-between gap-2">
-            <span>{t('grocery.lastPaid', { price: money(last.minor, last.currency), date: date(last.date), qty: `${formatQuantity(last.qty, prefs.numberLocale)} ${t(`unit.${last.unit}`)}` })}</span>
-            <Button size="sm" onClick={() => setD({ ...d, est: fmt(last.minor) })}>{t('grocery.useAsEstimate')}</Button>
+          <div className="col-span-2 text-sm rounded-xl surface-2 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+            <span>{t('grocery.lastPaid', { price: money(last.minor, last.currency), date: date(last.date), qty: `${formatQuantity(last.qty, prefs.numberLocale)} ${t(`unit.${last.unit}`)}` })}{last.store ? ` · ${last.store}` : ''}</span>
+            <span className="flex gap-1">
+              <Button size="sm" onClick={() => setD({ ...d, est: fmt(last.minor) })}>{t('grocery.useAsEstimate')}</Button>
+              <Button size="sm" variant="ghost" onClick={() => setHistory(true)}><LineChart size={14} /> {t('grocery.priceHistory')}</Button>
+            </span>
           </div>
         )}
+        {(() => {
+          if (!last || !actualParsed?.ok || qty === null) return null;
+          const ch = comparePrice(actualParsed.minor, qty, d.unit, last);
+          if (!ch?.up) return null;
+          return (
+            <p role="alert" className="col-span-2 text-sm rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 flex items-center gap-2">
+              <TrendingUp size={16} className="text-red-600 shrink-0" />
+              {t(ch.comparedPerUnit ? 'grocery.priceUpUnit' : 'grocery.priceUp', { pct: Math.max(1, Math.round(ch.change * 100)), price: money(ch.previousComparable, list.currency), date: date(last.date) })}
+            </p>
+          );
+        })()}
         <Field label={t('common.note')} className="col-span-2">{(a) => <Textarea {...a} value={d.notes} onChange={(e) => setD({ ...d, notes: e.target.value })} />}</Field>
+        {!last && <p className="col-span-2 text-xs muted flex items-center gap-1"><Store size={12} /> {list.store ? t('grocery.priceMemoryStore', { store: list.store }) : t('grocery.priceMemoryHint')}</p>}
       </div>
+      {history && <PriceHistory item={item} list={list} onClose={() => setHistory(false)} />}
+    </Modal>
+  );
+}
+
+function PriceHistory({ item, list, onClose }: { item: GroceryItem; list: GroceryList; onClose: () => void }) {
+  const rows = useLiveQuery(() => priceHistory(item, list.currency), [item.id, list.currency]);
+  const { money, date, prefs } = useApp();
+  return (
+    <Modal open onClose={onClose} title={t('grocery.priceHistoryFor', { name: item.name })}>
+      {!rows?.length ? <p className="text-sm muted">{t('grocery.noPriceHistory')}</p> : (
+        <table className="w-full text-sm">
+          <thead><tr className="text-start muted text-xs"><th className="text-start font-medium py-1">{t('common.date')}</th><th className="text-start font-medium">{t('grocery.store')}</th><th className="text-end font-medium">{t('grocery.qty')}</th><th className="text-end font-medium">{t('grocery.price')}</th><th className="text-end font-medium"><span className="sr-only">{t('grocery.change')}</span></th></tr></thead>
+          <tbody>
+            {rows.map((r, i) => {
+              const older = rows[i + 1];
+              const ch = older ? comparePrice(r.minor, r.qty, r.unit, older) : null;
+              return (
+                <tr key={r.id} className="border-t hairline">
+                  <td className="py-1.5">{date(r.date)}</td>
+                  <td>{r.store ?? '—'}</td>
+                  <td className="text-end tabular-nums">{formatQuantity(r.qty, prefs.numberLocale)} {t(`unit.${r.unit}`)}</td>
+                  <td className="text-end tabular-nums font-medium">{money(r.minor, r.currency)}</td>
+                  <td className={cx('text-end tabular-nums text-xs', ch?.up ? 'text-red-600' : 'text-emerald-600')}>{ch && Math.round(ch.change * 100) !== 0 ? `${ch.up ? '+' : ''}${Math.round(ch.change * 100)}%` : ''}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
     </Modal>
   );
 }
@@ -353,7 +445,7 @@ export function GroceryListPage() {
       <PageHeader
         title={list.name}
         accent="#f59e0b"
-        subtitle={<span className="flex items-center gap-1"><Globe size={14} /> {regionName(list.country)}{pack.packId === 'GENERIC' && list.country !== 'GENERIC' ? ` · ${t('grocery.genericPackUsed')}` : ''} · {list.currency}</span>}
+        subtitle={<span className="flex items-center gap-1"><Globe size={14} /> {regionName(list.country)}{pack.packId === 'GENERIC' && list.country !== 'GENERIC' ? ` · ${t('grocery.genericPackUsed')}` : ''} · {list.currency}{list.store ? ` · ${list.store}` : ''}</span>}
         actions={
           <>
             <IconButton label={t('common.rename')} onClick={() => setRenaming(true)}><Pencil size={18} /></IconButton>
@@ -472,12 +564,14 @@ export function GroceryListPage() {
 function RenameList({ list, onClose }: { list: GroceryList; onClose: () => void }) {
   const [name, setName] = useState(list.name);
   const [currency, setCurrency] = useState(list.currency);
+  const [store, setStore] = useState(list.store ?? '');
   const hasPrices = useLiveQuery(() => db.groceryItems.where('listId').equals(list.id).filter((i) => i.estMinor !== undefined || i.actualMinor !== undefined).count(), [list.id]);
   return (
-    <Modal open onClose={onClose} title={t('grocery.listSettings')} footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={async () => { await db.groceryLists.update(list.id, { name: cleanText(name, 80).trim() || list.name, currency: hasPrices ? list.currency : currency }); onClose(); }}>{t('common.save')}</Button></>}>
+    <Modal open onClose={onClose} title={t('grocery.listSettings')} footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={async () => { await db.groceryLists.update(list.id, { name: cleanText(name, 80).trim() || list.name, currency: hasPrices ? list.currency : currency, store: cleanText(store, 60).trim() || undefined }); onClose(); }}>{t('common.save')}</Button></>}>
       <div className="grid sm:grid-cols-2 gap-3">
         <Field label={t('common.name')}>{(a) => <Input {...a} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
         <Field label={t('settings.currency')} hint={hasPrices ? t('grocery.currencyLocked') : undefined}>{(a) => <Select {...a} disabled={!!hasPrices} value={currency} onChange={(e) => setCurrency(e.target.value)}>{allCurrencies().map((c) => <option key={c}>{c}</option>)}</Select>}</Field>
+        <Field label={t('grocery.store')} hint={t('grocery.storeHint')} className="sm:col-span-2">{(a) => <Input {...a} value={store} placeholder={t('grocery.storePlaceholder')} onChange={(e) => setStore(e.target.value)} />}</Field>
       </div>
     </Modal>
   );

@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Eye, EyeOff, SlidersHorizontal, Sparkles, Check } f
 import { moveModule, savePrefs, setModuleStatus, useModules } from '../store';
 import { useApp } from '../context';
 import { MODULES } from '../registry';
-import { t } from '../../i18n';
+import { t, tp } from '../../i18n';
 import { Button, Card, IconButton, cx } from '../../ui/kit';
 import { HabitsWidget } from '../../modules/habits/HabitsPage';
 import { FinanceWidget } from '../../modules/finance/FinancePage';
@@ -13,6 +13,48 @@ import { GroceryWidget } from '../../modules/grocery/GroceryPage';
 import { MODULE_IDS, type ModuleId } from '../../db/types';
 import { requestPersistence } from '../../platform/platform';
 import { useSW } from '../../platform/sw';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { Gift, Flag } from 'lucide-react';
+import { db } from '../../db/db';
+import { useShagunSoon, eventLabel, daysLabel } from '../../features/shagun/ShagunPage';
+import { buildTimeline, nextMilestone } from '../../features/timeline/domain';
+import { whenLabel } from '../../features/timeline/TimelinePage';
+
+/** Cross-module "coming up" strip: Shagun occasions within 7 days and the next life milestone. */
+function ComingUp() {
+  const soon = useShagunSoon();
+  const { today, date } = useApp();
+  const next = useLiveQuery(async () => nextMilestone(buildTimeline(await db.milestones.toArray(), await db.weddings.toArray(), today)) ?? null, [today]);
+  if (!soon.length && !next) return null;
+  return (
+    <section aria-labelledby="coming-up" className="card p-4 sm:p-5 mb-4">
+      <h2 id="coming-up" className="font-semibold mb-2 flex items-center gap-2">
+        {t('dash.comingUp')}
+        {soon.length > 0 && <span className="min-w-5 h-5 px-1.5 rounded-full bg-rose-600 text-white text-xs font-semibold inline-flex items-center justify-center" aria-label={tp('shagun.soonBadge', soon.length)}>{soon.length}</span>}
+      </h2>
+      <ul className="space-y-1.5">
+        {soon.slice(0, 4).map((e) => (
+          <li key={e.contact.id + e.date.id}>
+            <Link to="/shagun" className="flex items-center gap-2 text-sm hover:opacity-80">
+              <Gift size={16} className="text-rose-500" />
+              <span className="flex-1 truncate">{e.contact.name} · {eventLabel(e)}</span>
+              <span className="muted">{daysLabel(e.days)}</span>
+            </Link>
+          </li>
+        ))}
+        {next && (
+          <li>
+            <Link to="/timeline" className="flex items-center gap-2 text-sm hover:opacity-80">
+              <Flag size={16} style={{ color: next.color }} />
+              <span className="flex-1 truncate">{next.emoji} {next.title}</span>
+              <span className="muted">{next.date ? date(next.date) : ''} · {whenLabel(next.daysAway)}</span>
+            </Link>
+          </li>
+        )}
+      </ul>
+    </section>
+  );
+}
 
 const WIDGETS: Record<ModuleId, () => React.ReactElement | null> = { habits: HabitsWidget, finance: FinanceWidget, wedding: WeddingWidget, grocery: GroceryWidget };
 
@@ -116,6 +158,7 @@ export function Dashboard() {
           </ul>
         </Card>
       )}
+      <ComingUp />
       {!active.length && (
         <Card>
           {t('dash.allHidden')}{' '}

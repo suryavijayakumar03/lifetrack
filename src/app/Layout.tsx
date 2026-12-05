@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
-import { LayoutGrid, Library, Settings, ShieldCheck, MoreHorizontal, WifiOff, RefreshCw, DatabaseBackup, Download, CircleHelp } from 'lucide-react';
+import { LayoutGrid, Library, Settings, ShieldCheck, MoreHorizontal, WifiOff, RefreshCw, DatabaseBackup, Download, CircleHelp, Flag, Gift, Users, Sun } from 'lucide-react';
+import { useShagunSoon } from '../features/shagun/ShagunPage';
 import { useModules } from './store';
 import { MODULES } from './registry';
-import { t } from '../i18n';
+import { t, tp } from '../i18n';
 import { cx } from '../ui/kit';
 import { useOnline, useSW } from '../platform/sw';
 import { db } from '../db/db';
@@ -32,7 +33,8 @@ export function Layout() {
     window.scrollTo(0, 0);
   }, [loc.pathname]);
 
-  const link = (to: string, label: string, Icon: React.ComponentType<{ size?: number; className?: string; style?: React.CSSProperties }>, color?: string) => (
+  const soon = useShagunSoon().length;
+  const link = (to: string, label: string, Icon: React.ComponentType<{ size?: number; className?: string; style?: React.CSSProperties }>, color?: string, badge?: number) => (
     <NavLink
       key={to}
       to={to}
@@ -40,7 +42,8 @@ export function Layout() {
       className={({ isActive }) => cx('flex items-center gap-3 h-10 px-3 rounded-xl text-[15px] transition', isActive ? 'bg-[var(--surface-2)] font-medium' : 'muted hover:text-[var(--text)] hover:bg-[var(--surface-2)]')}
     >
       <Icon size={18} style={color ? { color } : undefined} />
-      {label}
+      <span className="flex-1">{label}</span>
+      {!!badge && <span className="min-w-5 h-5 px-1.5 rounded-full bg-rose-600 text-white text-xs font-semibold flex items-center justify-center" aria-label={tp('shagun.soonBadge', badge)}>{badge}</span>}
     </NavLink>
   );
 
@@ -58,6 +61,11 @@ export function Layout() {
           {link('/', t('nav.dashboard'), LayoutGrid)}
           {active.length > 0 && <div className="muted text-xs font-medium uppercase tracking-wider px-3 pt-4 pb-1">{t('nav.modules')}</div>}
           {active.map((m) => link(MODULES[m.id].path, t(`module.${m.id}.name`), MODULES[m.id].icon, MODULES[m.id].color))}
+          <div className="muted text-xs font-medium uppercase tracking-wider px-3 pt-4 pb-1">{t('nav.plan')}</div>
+          {link('/today', t('nav.today'), Sun)}
+          {link('/timeline', t('nav.timeline'), Flag, '#8b5cf6')}
+          {link('/shagun', t('nav.shagun'), Gift, '#e11d48', soon)}
+          {link('/family', t('nav.family'), Users, '#8b5cf6')}
           <div className="muted text-xs font-medium uppercase tracking-wider px-3 pt-4 pb-1">{t('nav.app')}</div>
           {link('/library', t('nav.library'), Library)}
           {link('/backup', t('nav.backup'), DatabaseBackup)}
@@ -96,9 +104,10 @@ export function Layout() {
       <nav aria-label={t('nav.primary')} className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t hairline bg-[var(--surface)]/90 backdrop-blur-xl safe-bottom">
         <div className="flex justify-around">
           {[{ to: '/', label: t('nav.home'), Icon: LayoutGrid, color: undefined as string | undefined }, ...active.slice(0, 4).map((m) => ({ to: MODULES[m.id].path, label: t(`module.${m.id}.short`), Icon: MODULES[m.id].icon, color: MODULES[m.id].color })), { to: '/more', label: t('nav.more'), Icon: MoreHorizontal, color: undefined }].map(({ to, label, Icon, color }) => (
-            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => cx('flex flex-col items-center justify-center gap-0.5 min-w-14 h-16 px-1 text-[11px]', isActive ? 'font-semibold' : 'muted')}>
+            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => cx('relative flex flex-col items-center justify-center gap-0.5 min-w-14 h-16 px-1 text-[11px]', isActive ? 'font-semibold' : 'muted')}>
               {({ isActive }) => (
                 <>
+                  {to === '/more' && soon > 0 && <span className="absolute top-2 end-2 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-semibold flex items-center justify-center" aria-label={tp('shagun.soonBadge', soon)}>{soon}</span>}
                   <Icon size={22} style={isActive && color ? { color } : undefined} />
                   <span>{label}</span>
                 </>
@@ -112,7 +121,12 @@ export function Layout() {
 }
 
 export function MorePage() {
+  const soon = useShagunSoon().length;
   const items = [
+    ['/today', t('nav.today'), Sun],
+    ['/timeline', t('nav.timeline'), Flag],
+    ['/shagun', t('nav.shagun'), Gift],
+    ['/family', t('nav.family'), Users],
     ['/library', t('nav.library'), Library],
     ['/backup', t('nav.backup'), DatabaseBackup],
     ['/settings', t('nav.settings'), Settings],
@@ -126,7 +140,8 @@ export function MorePage() {
       <div className="card divide-y divide-[var(--border)]">
         {items.map(([to, label, Icon]) => (
           <NavLink key={to} to={to} className="flex items-center gap-3 px-4 h-14 hover:bg-[var(--surface-2)] first:rounded-t-2xl last:rounded-b-2xl">
-            <Icon size={20} className="muted" /> {label}
+            <Icon size={20} className="muted" /> <span className="flex-1">{label}</span>
+            {to === '/shagun' && soon > 0 && <span className="min-w-5 h-5 px-1.5 rounded-full bg-rose-600 text-white text-xs font-semibold flex items-center justify-center" aria-label={tp('shagun.soonBadge', soon)}>{soon}</span>}
           </NavLink>
         ))}
       </div>

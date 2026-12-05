@@ -1,0 +1,17 @@
+{
+  "type": "AdaptiveCard",
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "version": "1.5",
+  "body": [
+    { "type": "TextBlock", "text": "Budget status", "weight": "Bolder", "size": "Medium" },
+    { "type": "TextBlock", "text": "${budget.summary}", "isSubtle": true, "spacing": "None", "wrap": true },
+    {
+      "type": "Container",
+      "spacing": "Medium",
+      "items": [
+        { "type": "TextBlock", "$data": "${budget.items}", "text": "${currency}: ${line}", "wrap": true, "spacing": "Small", "color": "${if(warn, 'Attention', 'Default')}" }
+      ]
+    }
+  ],
+  "actions": [{ "type": "Action.Execute", "title": "Open Finance", "verb": "open-budget" }]
+}

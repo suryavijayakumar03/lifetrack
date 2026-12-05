@@ -5,7 +5,9 @@ import { formatQuantity } from '../../core/units';
 import { normalizeSearch, cleanText } from '../../core/text';
 import { toCSV } from '../../core/csv';
 import type { ISODate } from '../../core/dates';
-import type { GroceryItem, GroceryList, GroceryTrip, Transaction } from '../../db/types';
+import type { GroceryItem, GroceryList, GroceryTrip, PriceRecord, Transaction } from '../../db/types';
+import { convert } from '../../core/units';
+import { addMonths, monthKey } from '../../core/dates';
 import { groceryTxId } from '../finance/domain';
 
 export interface GroceryTotals {
@@ -86,8 +88,9 @@ export async function completeTrip(listId: string, date: ISODate): Promise<strin
       estMinor: totals.estMinor, actualMinor: totals.actualMinor, unpricedCount: totals.unpricedActual, completedAt: nowISO(),
     };
     await db.groceryTrips.add(trip);
-    const prices = bought.filter((i) => i.actualMinor !== undefined).map((i) => ({ id: newId(), key: priceKey(i), currency: list.currency, minor: i.actualMinor!, qty: i.qty, unit: i.unit, date }));
-    if (prices.length) await db.prices.bulkAdd(prices);
+    // Same deterministic ID as recordPrice(): a price entered earlier today is updated, never duplicated.
+    const prices = bought.filter((i) => i.actualMinor !== undefined).map((i) => priceRecordFor(i, list, date)!);
+    if (prices.length) await db.prices.bulkPut(prices);
     await db.groceryItems.bulkPut(bought.map((i) => ({ ...i, checked: false, actualMinor: undefined })));
     return tripId;
   });
@@ -96,6 +99,96 @@ export async function completeTrip(listId: string, date: ISODate): Promise<strin
 export async function lastPrice(item: Pick<GroceryItem, 'catalogueId' | 'name'>, currency: string) {
   const rows = await db.prices.where('key').equals(priceKey(item)).toArray();
   return rows.filter((r) => r.currency === currency).sort((a, b) => b.date.localeCompare(a.date))[0];
+}
+
+// ---------- Price memory ----------
+
+/** One price record per item per day: re-entering a price the same day updates it. */
+export function priceRecordId(itemId: string, date: ISODate): string {
+  return `item:${itemId}:${date}`;
+}
+
+export function priceRecordFor(item: GroceryItem, list: Pick<GroceryList, 'currency' | 'store' | 'name' | 'kind'>, date: ISODate): PriceRecord | null {
+  if (item.actualMinor === undefined) return null;
+  const store = list.store?.trim() || (list.kind === 'store' || list.kind === 'market' ? list.name : undefined);
+  return { id: priceRecordId(item.id, date), key: priceKey(item), currency: list.currency, minor: item.actualMinor, qty: item.qty, unit: item.unit, date, store };
+}
+
+/** Save the actual price the user just entered, with date and store. */
+export async function recordPrice(item: GroceryItem, list: GroceryList, date: ISODate): Promise<PriceRecord | null> {
+  const rec = priceRecordFor(item, list, date);
+  if (rec) await db.prices.put(rec);
+  return rec;
+}
+
+/** All recorded prices for an item in one currency, newest first. */
+export async function priceHistory(item: Pick<GroceryItem, 'catalogueId' | 'name'>, currency: string): Promise<PriceRecord[]> {
+  const rows = await db.prices.where('key').equals(priceKey(item)).toArray();
+  return rows.filter((r) => r.currency === currency).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+}
+
+/** The latest price recorded before the one being entered now (excludes this item's own record for `date`). */
+export async function previousPrice(item: GroceryItem, currency: string, date: ISODate): Promise<PriceRecord | undefined> {
+  const own = priceRecordId(item.id, date);
+  return (await priceHistory(item, currency)).find((r) => r.id !== own && r.date <= date);
+}
+
+export interface PriceChange {
+  /** Previous price scaled to the new quantity/unit, so pack sizes compare fairly. */
+  previousComparable: number;
+  newMinor: number;
+  /** +0.12 = 12% more */
+  change: number;
+  up: boolean;
+  comparedPerUnit: boolean;
+}
+
+/**
+ * Compare a new price with the previous record. When quantity or unit differ, compare the
+ * price per unit (converting within the same dimension). Returns null when the two cannot
+ * be compared honestly (e.g. kg vs pieces).
+ */
+export function comparePrice(newMinor: number, qty: number, unit: string, prev: Pick<PriceRecord, 'minor' | 'qty' | 'unit'>): PriceChange | null {
+  if (prev.minor <= 0 || qty <= 0 || prev.qty <= 0) return null;
+  let prevComparable: number;
+  let perUnit = false;
+  if (prev.unit === unit && prev.qty === qty) prevComparable = prev.minor;
+  else {
+    const prevQtyInNewUnit = prev.unit === unit ? prev.qty : convert(prev.qty, prev.unit, unit);
+    if (prevQtyInNewUnit === null || prevQtyInNewUnit <= 0) return null;
+    prevComparable = Math.round((prev.minor / prevQtyInNewUnit) * qty);
+    perUnit = true;
+  }
+  const change = (newMinor - prevComparable) / prevComparable;
+  return { previousComparable: prevComparable, newMinor, change, up: newMinor > prevComparable, comparedPerUnit: perUnit };
+}
+
+export interface MonthTotals {
+  currency: string;
+  thisMonth: number;
+  lastMonth: number;
+  /** null when last month had no spend */
+  change: number | null;
+  trips: number;
+}
+
+/** Month-over-month grocery spend from completed trips (actual prices), grouped by currency. */
+export function monthOverMonth(trips: Pick<GroceryTrip, 'date' | 'currency' | 'actualMinor'>[], today: ISODate): MonthTotals[] {
+  const cur = monthKey(today);
+  const prev = monthKey(addMonths(cur + '-01', -1));
+  const map = new Map<string, MonthTotals>();
+  for (const tr of trips) {
+    const mk = monthKey(tr.date);
+    if (mk !== cur && mk !== prev) continue;
+    const row = map.get(tr.currency) ?? { currency: tr.currency, thisMonth: 0, lastMonth: 0, change: null, trips: 0 };
+    if (mk === cur) {
+      row.thisMonth = addMinor(row.thisMonth, tr.actualMinor);
+      row.trips++;
+    } else row.lastMonth = addMinor(row.lastMonth, tr.actualMinor);
+    map.set(tr.currency, row);
+  }
+  for (const r of map.values()) r.change = r.lastMonth > 0 ? (r.thisMonth - r.lastMonth) / r.lastMonth : null;
+  return [...map.values()].sort((a, b) => a.currency.localeCompare(b.currency));
 }
 
 export interface FinancePreview {

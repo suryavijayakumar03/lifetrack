@@ -2,6 +2,8 @@
 
 An offline-first, installable web app with four independent modules: **Habits**, **Finance**, **Wedding Planner** and **Groceries**. Everything stays on the device. There is no account, no server, no analytics and no ads.
 
+New in 1.1: **Life timeline** (milestones with linked habits and savings goals), **Family mode** (share grocery lists, wedding budget and habits with one other person through encrypted QR codes or a file — no server), **spending pace warnings** in Finance, **Shagun network** (gifts given/received, birthdays, anniversaries and reciprocity-based suggestions), **grocery price memory** (history per item and store, increase alerts, month-over-month totals), and **widgets/shortcuts** (Windows 11 widgets via Edge; Android shortcuts; iOS badges — see [docs/PLATFORMS.md](docs/PLATFORMS.md)).
+
 Live build: see [docs/OPERATIONS.md](docs/OPERATIONS.md#live-url).
 
 ## Quick start

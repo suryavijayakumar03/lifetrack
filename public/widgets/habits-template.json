@@ -1,0 +1,17 @@
+{
+  "type": "AdaptiveCard",
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "version": "1.5",
+  "body": [
+    { "type": "TextBlock", "text": "Today's habits", "weight": "Bolder", "size": "Medium" },
+    { "type": "TextBlock", "text": "${habits.summary}", "isSubtle": true, "spacing": "None", "wrap": true },
+    {
+      "type": "Container",
+      "spacing": "Medium",
+      "items": [
+        { "type": "TextBlock", "$data": "${habits.items}", "text": "${mark}  ${name}", "wrap": true, "spacing": "Small" }
+      ]
+    }
+  ],
+  "actions": [{ "type": "Action.Execute", "title": "Open", "verb": "open-today" }]
+}

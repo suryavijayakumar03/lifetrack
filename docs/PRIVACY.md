@@ -19,8 +19,11 @@ Encrypted backups (`.ltbackup`) use AES-256-GCM with a key derived from your pas
 ## Losing data
 Clearing browsing data, uninstalling the app, using private mode, or the operating system reclaiming storage can delete your records. Persistent storage reduces automatic eviction but is not a backup. Export an encrypted backup regularly.
 
+## Family mode
+Family mode sends nothing over the network. You create an encrypted packet (AES-256-GCM, key from a family passphrase you both know) and move it yourself — as QR codes shown on your screen or as a file. It contains only what you switch on: active grocery lists, wedding plans and vendors, and (off by default) a summary of your habits. Finance accounts, transactions, Shagun contacts and gifts are never included. The camera is used only while you scan, and frames are decoded on your device.
+
 ## Permissions
-LifeTrack asks only for notifications (optional, for reminders while the app is open) and persistent storage. It never asks for location; shopping regions are chosen manually.
+LifeTrack asks only for notifications (optional, for reminders while the app is open), persistent storage, and the camera (optional, only when you tap *Scan QR codes* in Family mode). It never asks for location; shopping regions are chosen manually.
 
 ## Lost or shared devices
 If a device is lost, its data is protected only by the device lock. Restore your latest encrypted backup on a new device. To remove everything from a device, use **Settings → Erase all data**.

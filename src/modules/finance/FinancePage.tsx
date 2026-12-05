@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Plus, ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Download, Trash2, Pause, Play, Pencil, Repeat } from 'lucide-react';
+import { TrendingUp, Plus, ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Download, Trash2, Pause, Play, Pencil, Repeat } from 'lucide-react';
 import { db } from '../../db/db';
 import type { Account, Category, Recurring, Transaction } from '../../db/types';
 import { useApp, useDraft } from '../../app/context';
 import { t } from '../../i18n';
 import { Badge, Button, Card, EmptyState, Field, IconButton, Input, Modal, PageHeader, Progress, Segmented, Select, Stat, Tabs, Textarea, cx } from '../../ui/kit';
 import { useToast } from '../../ui/toast';
-import { accountBalance, budgetStatus, convertedTotal, filterTx, inMonth, spendingByCategory, summarize, type TxFilter } from './domain';
+import { accountBalance, budgetStatus, convertedTotal, filterTx, inMonth, spendingByCategory, spendingPace, summarize, type TxFilter } from './domain';
 import { deleteTransaction, ensureFinanceSeed, saveRecurring, saveTransaction, transactionsCSV, undoDeleteTransaction } from './repo';
 import { allCurrencies, formatMoneyInput, parseRate, totalsByCurrency } from '../../core/money';
 import { addMonths, monthLabel, type ISODate } from '../../core/dates';
@@ -38,6 +38,33 @@ export function MoneyField({ label, currency, value, onChange, error }: { label:
   );
 }
 
+/** Warns when spending in budgeted categories is ahead of the calendar (needs ≥ 14 days of history). */
+export function PaceBanner({ compact }: { compact?: boolean }) {
+  const { txs, budgets, catMap } = useFinance();
+  const { today, money } = useApp();
+  if (!txs || !budgets) return null;
+  const warn = spendingPace(txs, budgets, today).filter((p) => p.overPace);
+  if (!warn.length) return null;
+  return (
+    <div className="space-y-2">
+      {warn.map((p) => (
+        <div key={p.currency} role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm flex gap-2.5">
+          <TrendingUp size={18} className="text-amber-600 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-medium">{t('finance.pace.warn', { spent: Math.round(p.spentRatio * 100), remaining: Math.round(p.remainingRatio * 100) })}{budgets.some((b) => b.currency !== p.currency) ? ` (${p.currency})` : ''}</p>
+            {!compact && (
+              <p className="muted mt-0.5">
+                {t('finance.pace.projection', { projected: money(p.projected, p.currency), budget: money(p.budget, p.currency) })}
+                {p.categories.length > 0 && ` ${t('finance.pace.categories', { list: p.categories.slice(0, 3).map((c) => catMap.get(c.categoryId)?.name ?? t('finance.uncategorized')).join(', ') })}`}
+              </p>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function FinanceWidget() {
   const { txs, budgets, catMap } = useFinance();
   const { today, money } = useApp();
@@ -47,6 +74,7 @@ export function FinanceWidget() {
   return (
     <div className="space-y-3">
       <p className="text-xs muted">{t('finance.thisMonth')}</p>
+      <PaceBanner compact />
       {sums.length === 0 && <p className="muted text-sm">{t('finance.widgetEmpty')}</p>}
       {sums.map((s) => (
         <div key={s.currency} className="grid grid-cols-3 gap-2 text-sm">
@@ -200,6 +228,7 @@ function Overview({ month, setMonth }: { month: string; setMonth: (m: string) =>
         <span className="font-medium min-w-36 text-center">{monthLabel(month, prefs.numberLocale)}</span>
         <Button size="sm" onClick={() => setMonth(addMonths(month + '-01', 1).slice(0, 7))} aria-label={t('common.nextMonth')}>›</Button>
       </div>
+      {month === today.slice(0, 7) && <PaceBanner />}
       {sums.length === 0 && <p className="muted text-sm">{t('finance.noMonth')}</p>}
       {sums.map((s) => (
         <div key={s.currency} className="grid grid-cols-3 gap-2">

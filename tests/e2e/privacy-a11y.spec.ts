@@ -23,7 +23,7 @@ test('no serious accessibility violations on main screens', async ({ page }) => 
   await createHabit(page, 'Walk');
   await createWedding(page);
   await createList(page, 'Weekly', 'India ★', 'INR');
-  for (const h of ['#/', '#/habits', '#/finance', '#/wedding', '#/grocery', '#/library', '#/settings', '#/backup', '#/install']) {
+  for (const h of ['#/', '#/habits', '#/finance', '#/wedding', '#/grocery', '#/library', '#/settings', '#/backup', '#/install', '#/timeline', '#/shagun', '#/family', '#/today']) {
     await go(page, h);
     await page.waitForTimeout(300);
     const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();

@@ -18,6 +18,10 @@ import type { ModuleId } from '../db/types';
 import { t } from '../i18n';
 import { EmptyState, Button } from '../ui/kit';
 import { generateRecurring } from '../modules/finance/repo';
+import { TimelinePage } from '../features/timeline/TimelinePage';
+import { ShagunPage } from '../features/shagun/ShagunPage';
+import { FamilyPage } from '../features/family/FamilyPage';
+import { TodayPage, WidgetSync } from '../features/widgets/TodayPage';
 
 function Guard({ id, children }: { id: ModuleId; children: ReactNode }) {
   const mods = useModules();
@@ -66,6 +70,10 @@ const router = createHashRouter([
       { path: 'install', element: <InstallPage /> },
       { path: 'help', element: <HelpPage /> },
       { path: 'more', element: <MorePage /> },
+      { path: 'timeline', element: <TimelinePage /> },
+      { path: 'shagun', element: <ShagunPage /> },
+      { path: 'family', element: <FamilyPage /> },
+      { path: 'today', element: <TodayPage /> },
       { path: 'habits', element: <Guard id="habits"><HabitsPage /></Guard> },
       { path: 'finance', element: <Guard id="finance"><FinancePage /></Guard> },
       { path: 'wedding', element: <Guard id="wedding"><WeddingPage /></Guard> },
@@ -81,6 +89,7 @@ export function App() {
     <AppProvider>
       <ToastProvider>
         <Background />
+        <WidgetSync />
         <RouterProvider router={router} />
       </ToastProvider>
     </AppProvider>

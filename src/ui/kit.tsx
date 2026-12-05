@@ -171,6 +171,7 @@ export function Stat({ label, value, hint, tone }: { label: string; value: React
 
 export function Modal({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -190,13 +191,13 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
         e.preventDefault();
         onClose();
       }}
-      aria-labelledby="modal-title"
+      aria-labelledby={titleId}
       className={cx('m-auto w-[calc(100%-1.5rem)] rounded-2xl p-0 bg-[var(--surface)] text-[var(--text)] border hairline shadow-2xl max-h-[90dvh]', wide ? 'max-w-2xl' : 'max-w-lg')}
     >
       {open && (
         <div className="flex flex-col max-h-[90dvh]">
           <div className="flex items-center justify-between px-5 pt-4 pb-2">
-            <h2 id="modal-title" className="text-lg font-semibold">
+            <h2 id={titleId} className="text-lg font-semibold">
               {title}
             </h2>
             <IconButton label={t('common.close')} onClick={onClose}>

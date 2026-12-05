@@ -38,7 +38,7 @@ const isOptMinor = (v: unknown) => v === undefined || v === null || isMinor(v);
 const isOptDate = (v: unknown) => v === undefined || v === null || isValidISODate(v);
 
 type Check = (r: Record<string, unknown>) => boolean;
-const CHECKS: Record<string, Check> = {
+export const CHECKS: Record<string, Check> = {
   kv: (r) => isStr(r.key, 100),
   modules: (r) => ['habits', 'finance', 'wedding', 'grocery'].includes(r.id as string) && ['inactive', 'active', 'hidden'].includes(r.status as string),
   habits: (r) => isStr(r.name, 200) && (r.kind === 'check' || r.kind === 'numeric') && typeof r.target === 'number' && (Array.isArray(r.schedules) || typeof r.schedule === 'object'),
@@ -61,8 +61,31 @@ const CHECKS: Record<string, Check> = {
   groceryTrips: (r) => isValidISODate(r.date) && isMinor(r.estMinor) && isMinor(r.actualMinor) && Array.isArray(r.items),
   groceryCustom: (r) => isStr(r.name, 200) && Array.isArray(r.aliases),
   prices: (r) => isMinor(r.minor) && isValidISODate(r.date),
+  milestones: (r) => isStr(r.title, 200) && isOptDate(r.date) && Array.isArray(r.habitIds) && (r.habitIds as unknown[]).every((x) => isStr(x, 100)) && (r.savings === undefined || r.savings === null || (typeof r.savings === 'object' && isMinor((r.savings as Record<string, unknown>).targetMinor) && isCurrencyCode(String((r.savings as Record<string, unknown>).currency)) && isOptMinor((r.savings as Record<string, unknown>).savedMinor))),
+  contacts: (r) => isStr(r.name, 200) && Array.isArray(r.dates) && (r.dates as Record<string, unknown>[]).every((d) => !!d && typeof d === 'object' && Number.isInteger(d.month) && (d.month as number) >= 1 && (d.month as number) <= 12 && Number.isInteger(d.day) && (d.day as number) >= 1 && (d.day as number) <= 31),
+  gifts: (r) => isStr(r.contactId, 100) && (r.direction === 'given' || r.direction === 'received') && isMinor(r.amountMinor) && (r.amountMinor as number) >= 0 && isCurrencyCode(String(r.currency)) && isValidISODate(r.date) && isStr(r.occasion, 200),
+  partners: (r) => isStr(r.name, 100) && isStr(r.syncedAt, 40) && (r.habits === undefined || Array.isArray(r.habits)),
   customFields: (r) => isStr(r.label, 100) && ['text', 'number', 'date', 'boolean', 'select'].includes(r.type as string),
 };
+
+/** Validate untrusted rows for one table: strips prototype keys and drops rows that fail the shape check. */
+export function cleanRows(table: string, rows: unknown[]): { ok: Record<string, unknown>[]; bad: number } {
+  const check = CHECKS[table];
+  if (!check) return { ok: [], bad: rows.length };
+  const ok: Record<string, unknown>[] = [];
+  let bad = 0;
+  for (const raw of rows) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      bad++;
+      continue;
+    }
+    const r = JSON.parse(JSON.stringify(raw), (k, v) => (k === '__proto__' || k === 'constructor' || k === 'prototype' ? undefined : v)) as Record<string, unknown>;
+    const idOk = table === 'kv' ? true : isStr(r.id, 200);
+    if (idOk && check(r)) ok.push(r);
+    else bad++;
+  }
+  return { ok, bad };
+}
 
 export interface ValidatedBackup {
   payload: BackupPayload;
@@ -88,18 +111,8 @@ export async function validatePayload(json: string): Promise<ValidatedBackup> {
     const rows = p.tables[t];
     if (rows === undefined) continue;
     if (!Array.isArray(rows)) throw new BackupError('corrupt');
-    const check = CHECKS[t]!;
-    const ok: Record<string, unknown>[] = [];
-    for (const raw of rows) {
-      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-        rejected[t] = (rejected[t] ?? 0) + 1;
-        continue;
-      }
-      const r = JSON.parse(JSON.stringify(raw), (k, v) => (k === '__proto__' || k === 'constructor' || k === 'prototype' ? undefined : v)) as Record<string, unknown>;
-      const idOk = t === 'kv' ? true : isStr(r.id, 200);
-      if (idOk && check(r)) ok.push(r);
-      else rejected[t] = (rejected[t] ?? 0) + 1;
-    }
+    const { ok, bad } = cleanRows(t, rows);
+    if (bad) rejected[t] = bad;
     clean[t] = ok;
     counts[t] = ok.length;
   }

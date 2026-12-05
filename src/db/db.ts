@@ -1,11 +1,11 @@
 import Dexie, { type Table } from 'dexie';
 import type {
   Account, Budget, Category, CustomFieldDef, FxRate, GroceryCustomItem, GroceryItem, GroceryList, GroceryTrip, Guest, Habit, HabitLog,
-  Household, KV, ModuleId, ModuleState, PriceRecord, Recurring, TimelineItem, Transaction, Vendor, Wedding, WeddingEvent, WeddingTask,
+  Contact, Gift, Household, KV, Milestone, Partner, ModuleId, ModuleState, PriceRecord, Recurring, TimelineItem, Transaction, Vendor, Wedding, WeddingEvent, WeddingTask,
 } from './types';
 
 export const DB_NAME = 'lifetrack';
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** Version 1 index layout (first release). Kept so upgrades from v1 are tested. */
 export const SCHEMA_V1: Record<string, string> = {
@@ -36,6 +36,9 @@ export const SCHEMA_V1: Record<string, string> = {
 /** Version 2: adds price history; habits move from a single `schedule` to dated `schedules`. */
 export const SCHEMA_V2: Record<string, string> = { ...SCHEMA_V1, prices: 'id, key, date' };
 
+/** Version 3: life milestones, Shagun network (contacts + gifts) and family-mode partner snapshots. */
+export const SCHEMA_V3: Record<string, string> = { ...SCHEMA_V2, milestones: 'id, date, order', contacts: 'id, name', gifts: 'id, contactId, date', partners: 'id' };
+
 export class LifeTrackDB extends Dexie {
   kv!: Table<KV, string>;
   modules!: Table<ModuleState, ModuleId>;
@@ -60,6 +63,10 @@ export class LifeTrackDB extends Dexie {
   groceryTrips!: Table<GroceryTrip, string>;
   groceryCustom!: Table<GroceryCustomItem, string>;
   prices!: Table<PriceRecord, string>;
+  milestones!: Table<Milestone, string>;
+  contacts!: Table<Contact, string>;
+  gifts!: Table<Gift, string>;
+  partners!: Table<Partner, string>;
 
   constructor(name = DB_NAME) {
     super(name);
@@ -82,6 +89,8 @@ export class LifeTrackDB extends Dexie {
           });
         await tx.table('kv').put({ key: 'migratedFrom', value: 1 });
       });
+    // v3 only adds tables; existing records are untouched.
+    this.version(3).stores(SCHEMA_V3);
   }
 }
 
@@ -92,7 +101,10 @@ export const MODULE_TABLES: Record<ModuleId, (keyof LifeTrackDB & string)[]> = {
   grocery: ['groceryLists', 'groceryItems', 'groceryTrips', 'groceryCustom', 'prices'],
 };
 
-export const ALL_TABLES = ['kv', 'modules', 'customFields', ...Object.values(MODULE_TABLES).flat()] as const;
+/** App-level tables that are not owned by a single module (deleting a module's data never touches them). */
+export const SHARED_TABLES = ['milestones', 'contacts', 'gifts', 'partners'] as const;
+
+export const ALL_TABLES = ['kv', 'modules', 'customFields', ...Object.values(MODULE_TABLES).flat(), ...SHARED_TABLES] as const;
 
 export let db = new LifeTrackDB();
 

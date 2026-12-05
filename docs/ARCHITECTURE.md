@@ -55,7 +55,11 @@ All IDs are strings and stable (never reused). Dates are ISO calendar dates (`YY
 | `groceryItems` | `catalogueId?`, `name`, `qty`, `unit`, `packSize?`, `category`, `brand`, `estMinor`, `actualMinor`, `checked` | |
 | `groceryTrips` | `listId`, `date`, totals, `expenseTxId?` | `expenseTxId` set once: saving twice is refused |
 | `groceryCustom` | user catalogue items per country | |
-| `prices` | `key = catalogueId|name + unit`, `date`, `amountMinor`, `currency`, `listId` | Past prices shown with dates |
+| `prices` | `id = item:<itemId>:<date>`, `key = catalogueId or name:<normalized>`, `date`, `minor`, `qty`, `unit`, `currency`, `store?` | One record per item per day; history, increase alerts and per-unit comparison (v3 adds `store`) |
+| `milestones` (v3) | `title`, `kind`, `date?`, `habitIds[]`, `savings? {targetMinor, currency, accountId?, savedMinor?}`, `weddingId?`, `doneAt?` | Life timeline; progress read live from habits/accounts |
+| `contacts` (v3) | `name`, `relation?`, `dates[] {kind birthday/anniversary/other, month, day, year?}` | Shagun network |
+| `gifts` (v3) | `contactId`, `direction` given/received, `amountMinor`, `currency`, `occasion`, `date`, `item?` | Reciprocity and suggestions |
+| `partners` (v3) | `id` = family member's random ID, `name`, `syncedAt`, `habits?` (read-only snapshot) | Written only by Family mode packets |
 
 ## Schema versions and migrations
 
@@ -66,7 +70,7 @@ All IDs are strings and stable (never reused). Dates are ISO calendar dates (`YY
 3. Backups carry `schemaVersion`. `src/core/backup.ts` upgrades older payloads (for example `migrateHabitV1`) before validation, so a v1 backup restores into v2.
 4. Open tabs on the old version receive Dexie's `versionchange`; the app closes the connection and shows "Updated in another tab — reload" instead of blocking the upgrade.
 
-Current: v1 (first release) → v2 (adds `prices`; habit `schedule` → dated `schedules[]`).
+Current: v1 (first release) → v2 (adds `prices`; habit `schedule` → dated `schedules[]`) → v3 (adds `milestones`, `contacts`, `gifts`, `partners`; optional `store` on lists/prices; no record rewrites).
 
 ## Service worker and updates
 
@@ -91,3 +95,14 @@ Current: v1 (first release) → v2 (adds `prices`; habit `schedule` → dated `s
 ## Entitlements
 
 `src/platform/entitlements.ts` defines `EntitlementProvider { status(moduleId), purchase(moduleId), restore() }`. The public build uses `FreeEditionProvider` (every module granted). `SimulatedStoreProvider` drives tests for pending, cancelled, granted, refunded/revoked and offline-grace states. See [NATIVE-AND-PAID.md](NATIVE-AND-PAID.md).
+
+## Feature code (v1.1)
+
+| Folder | What |
+| --- | --- |
+| `src/features/timeline` | Life milestone timeline (`domain.ts` pure: savings progress, merge with weddings) |
+| `src/features/shagun` | Shagun network (`domain.ts`: next occurrence, upcoming events, reciprocity, suggestion rule) |
+| `src/features/family` | Family mode: `packet.ts` (build/encrypt/compress/validate/apply, QR chunking), `qrcodes.ts` (draw/decode), `QRViews.tsx` (code carousel, camera scanner) |
+| `src/features/widgets` | Widget snapshot → Cache Storage, app badge, Today view; `public/widget-sw.js` + `public/widgets/*.json` render Windows 11 widgets |
+
+Spending pace lives in `src/modules/finance/domain.ts` (`spendingPace`); price memory in `src/modules/grocery/repo.ts` (`recordPrice`, `priceHistory`, `comparePrice`, `monthOverMonth`).

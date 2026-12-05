@@ -13,6 +13,8 @@ import { createHabit, deleteHabit, restoreHabit, setLog, updateHabit, validateHa
 import { download, safeFilename } from '../../core/text';
 import { CustomFieldsEditor } from '../../ui/custom';
 import { getPlatform } from '../../platform/platform';
+import { PartnerHabits, useFamilySettings } from '../../features/family/FamilyPage';
+import { Link } from 'react-router';
 
 const COLORS = ['#3b82f6', '#10b981', '#f43f5e', '#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16'];
 
@@ -333,6 +335,27 @@ function HabitDetail({ h, logs, onClose, onEdit }: { h: Habit; logs: HabitLog[];
   );
 }
 
+/** Family members' shared habits (read-only), shown when the "show family habits" toggle is on. */
+function FamilyHabits() {
+  const fam = useFamilySettings();
+  const partners = useLiveQuery(() => db.partners.toArray(), []);
+  if (!fam || !partners?.length) return null;
+  return (
+    <section className="mt-6" aria-labelledby="family-habits">
+      <div className="flex items-center justify-between mb-2">
+        <h2 id="family-habits" className="font-semibold">{t('family.habitsHeading')}</h2>
+        <Link to="/family" className="text-sm muted hover:text-[var(--text)]">{t('family.manage')} →</Link>
+      </div>
+      {fam.showPartnerHabits ? partners.map((p) => (
+        <div key={p.id} className="card p-3 sm:p-4 mb-2">
+          <p className="text-sm font-medium mb-1">{p.name}</p>
+          <PartnerHabits partner={p} />
+        </div>
+      )) : <p className="text-sm muted card p-4">{t('family.partnerHabitsHidden')}</p>}
+    </section>
+  );
+}
+
 export function HabitsPage() {
   const { habits, byHabit } = useHabitData();
   const { today, prefs, date } = useApp();
@@ -417,6 +440,7 @@ export function HabitsPage() {
           <p className="text-xs muted mt-4">{t('habits.streakRules')}</p>
         </>
       )}
+      <FamilyHabits />
       {form && <HabitForm habit={form.habit} onClose={() => setForm(null)} />}
       {detailHabit && !form && <HabitDetail h={detailHabit} logs={byHabit.get(detailHabit.id) ?? []} onClose={() => setDetail(null)} onEdit={() => setForm({ habit: detailHabit })} />}
     </div>
