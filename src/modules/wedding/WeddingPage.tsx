@@ -5,7 +5,7 @@ import { db } from '../../db/db';
 import type { Guest, RSVP, Vendor, VendorPayment, Wedding, WeddingEvent } from '../../db/types';
 import { useApp } from '../../app/context';
 import { t } from '../../i18n';
-import { Badge, Button, Card, EmptyState, Field, IconButton, Input, Modal, PageHeader, Progress, Select, Stat, Tabs, Textarea, Toggle, cx } from '../../ui/kit';
+import { Badge, Button, Card, EmptyState, Field, IconButton, Input, Modal, PageHeader, Progress, ProgressRing, Select, Stat, Tabs, Textarea, Toggle, cx } from '../../ui/kit';
 import { useToast } from '../../ui/toast';
 import { TEMPLATES, guestsCSVRows, rsvpSummary, vendorCommitted, vendorPaid, weddingBudget } from './domain';
 import { createWedding, deleteEvent, deleteWedding } from './repo';
@@ -42,15 +42,20 @@ export function WeddingWidget() {
   const b = weddingBudget(vendors, today);
   const r = rsvpSummary(guests);
   const open = tasks.filter((x) => !x.done).sort((a, b2) => (a.dueDate ?? '9').localeCompare(b2.dueDate ?? '9'));
+  const rsvpPct = r.invited ? (r.accepted / r.invited) * 100 : 0;
   return (
     <div className="space-y-3">
-      <div className="flex items-baseline gap-2">
-        <span className="text-3xl font-semibold tabular-nums">{days !== null ? Math.max(0, days) : '—'}</span>
-        <span className="muted text-sm">{days !== null ? (days >= 0 ? t('wedding.daysToGo') : t('wedding.daysSince')) : t('wedding.noDate')}</span>
-      </div>
-      <div className="grid grid-cols-2 gap-2 text-sm">
-        <div><span className="muted text-xs block">{t('wedding.rsvpAccepted')}</span><span className="font-semibold tabular-nums">{r.accepted}/{r.invited}</span></div>
-        <div><span className="muted text-xs block">{t('wedding.paid')}</span><span className="font-semibold tabular-nums">{money(b.paid, w.currency)}</span></div>
+      <div className="flex items-center gap-4">
+        <ProgressRing value={rsvpPct} size={56} stroke={5} color="var(--wedding)" track="var(--wedding-soft)">
+          <span className="text-[12px] font-semibold num" style={{ color: 'var(--wedding-fg)' }}>{r.accepted}/{r.invited}</span>
+        </ProgressRing>
+        <div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-2xl font-semibold tabular-nums num">{days !== null ? Math.max(0, days) : '—'}</span>
+            <span className="muted text-sm">{days !== null ? (days >= 0 ? t('wedding.daysToGo') : t('wedding.daysSince')) : t('wedding.noDate')}</span>
+          </div>
+          <div className="text-xs muted">{t('wedding.paid')}: {money(b.paid, w.currency)}</div>
+        </div>
       </div>
       {open[0] && <p className="text-sm"><span className="muted">{t('wedding.next')}:</span> {open[0].title}</p>}
     </div>
@@ -112,17 +117,20 @@ function Overview({ data }: { data: ReturnType<typeof useWedding> }) {
       </div>
       <Card>
         <h3 className="font-semibold mb-3">{t('wedding.budget')}</h3>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
-          {(['estimated', 'committed', 'paid', 'remaining'] as const).map((k) => (
-            <div key={k}>
-              <div className="muted text-xs">{t(`wedding.b.${k}`)}</div>
-              <div className="font-semibold tabular-nums">{money(b[k], w.currency)}</div>
-            </div>
-          ))}
+        <div className="flex items-center gap-4 mb-3">
+          <ProgressRing value={b.committed ? (b.paid / b.committed) * 100 : 0} size={60} stroke={6} color="var(--wedding)" track="var(--wedding-soft)">
+            <span className="text-[11px] muted text-center leading-tight">{b.committed ? Math.round(b.paid/b.committed*100) : 0}%</span>
+          </ProgressRing>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm flex-1">
+            {(['estimated', 'committed', 'paid', 'remaining'] as const).map((k) => (
+              <div key={k}>
+                <div className="muted text-xs">{t(`wedding.b.${k}`)}</div>
+                <div className="font-semibold tabular-nums">{money(b[k], w.currency)}</div>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="mt-3">
-          <Progress value={b.committed ? b.paid / b.committed : 0} color="#f43f5e" label={t('wedding.b.paid')} />
-        </div>
+        <Progress value={b.committed ? b.paid / b.committed : 0} color="#f43f5e" label={t('wedding.b.paid')} />
         {b.overdue.length > 0 && <p className="text-sm text-red-600 mt-2">{t('wedding.overdue', { n: b.overdue.length })}</p>}
         <details className="mt-3 text-xs muted">
           <summary className="cursor-pointer">{t('wedding.definitions')}</summary>
@@ -423,7 +431,7 @@ function Vendors({ data }: { data: ReturnType<typeof useWedding> }) {
               <li key={v.id} className="px-4 py-3">
                 <div className="flex items-center gap-3">
                   <button type="button" className="flex-1 min-w-0 text-start" onClick={() => setEdit(toDraft(v))}>
-                    <span className="font-medium block truncate">{v.name} {v.contracted ? <Badge tone="green">{t('wedding.booked')}</Badge> : <Badge>{t('wedding.notBooked')}</Badge>}</span>
+                    <span className="font-medium block truncate flex items-center gap-2 flex-wrap">{v.name} {v.contracted ? <Badge tone="green" dot>{t('wedding.booked')}</Badge> : <Badge dot>{t('wedding.notBooked')}</Badge>}</span>
                     <span className="text-xs muted">{v.category} · {t('wedding.b.estimated')} {money(v.estimateMinor, w.currency)}{v.quoteMinor !== undefined ? ` · ${t('wedding.quote')} ${money(v.quoteMinor, w.currency)}` : ''}</span>
                   </button>
                   <IconButton label={t('common.delete')} onClick={() => db.vendors.delete(v.id)}><Trash2 size={16} /></IconButton>

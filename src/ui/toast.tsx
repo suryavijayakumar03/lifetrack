@@ -21,14 +21,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={push}>
       {children}
-      <div aria-live="polite" role="status" className="fixed z-50 inset-x-0 bottom-20 md:bottom-6 flex flex-col items-center gap-2 px-3 pointer-events-none">
+      <div aria-live="polite" role="status" className="fixed z-50 inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] sm:bottom-6 flex flex-col items-center gap-2 px-3 pointer-events-none">
         {toasts.map((x) => (
-          <div key={x.id} className={`fade-in pointer-events-auto flex items-center gap-3 rounded-xl px-4 py-3 shadow-lg text-sm max-w-md w-full sm:w-auto ${x.tone === 'error' ? 'bg-red-600 text-white' : 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'}`}>
+          <div key={x.id} className={`toast-in pointer-events-auto flex items-center gap-3 rounded-2xl ps-4 pe-3 py-3 shadow-e4 text-sm font-medium max-w-md w-full sm:w-auto sm:min-w-72 ${x.tone === 'error' ? 'bg-red-600 text-white' : 'bg-[var(--inverse)] text-[var(--on-inverse)]'}`}>
             <span className="flex-1">{x.text}</span>
             {x.undo && (
               <button
                 type="button"
-                className="font-semibold underline underline-offset-2 min-h-8"
+                className="press font-semibold rounded-lg px-2.5 min-h-8 bg-white/15 hover:bg-white/25 dark:bg-black/10"
                 onClick={async () => {
                   dismiss(x.id);
                   await x.undo!();

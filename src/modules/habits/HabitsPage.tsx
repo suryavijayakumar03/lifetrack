@@ -5,7 +5,7 @@ import { db } from '../../db/db';
 import type { Habit, HabitLog, HabitSchedule } from '../../db/types';
 import { useApp, useDraft } from '../../app/context';
 import { t } from '../../i18n';
-import { Badge, Button, EmptyState, Field, IconButton, Input, Modal, PageHeader, Segmented, Select, Toggle, cx, Progress, Stat } from '../../ui/kit';
+import { Badge, Button, Confetti, EmptyState, Field, IconButton, Input, Modal, PageHeader, ProgressRing, Segmented, Select, Toggle, cx, Stat } from '../../ui/kit';
 import { useToast } from '../../ui/toast';
 import { addDays, daysInMonth, monthLabel, weekday, weekdayNames, type ISODate } from '../../core/dates';
 import { computeStreak, completionRate, dueToday, isMet, isScheduled, reminderICS, scheduleOn, toLogMap, withSchedule } from './domain';
@@ -38,10 +38,14 @@ function CheckIn({ h, date, value }: { h: Habit; date: ISODate; value?: number }
         aria-pressed={met}
         aria-label={t(met ? 'habits.markUndone' : 'habits.markDone', { name: h.name })}
         onClick={() => setLog(h.id, date, met ? null : 1)}
-        className={cx('h-11 w-11 shrink-0 rounded-full border-2 flex items-center justify-center transition active:scale-95', met ? 'text-white border-transparent' : 'hairline hover:border-[var(--muted)]')}
+        className={cx('h-11 w-11 shrink-0 rounded-full border-2 flex items-center justify-center transition', met ? 'text-white border-transparent pop' : 'hairline hover:border-[var(--muted)]')}
         style={met ? { background: h.color } : undefined}
       >
-        {met && <Check size={20} strokeWidth={3} />}
+        {met ? (
+          <svg className="check-draw" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="4,10 8,14 16,6" />
+          </svg>
+        ) : null}
       </button>
     );
   const v = value ?? 0;
@@ -71,13 +75,14 @@ export function HabitsWidget() {
   const done = due.filter((h) => isMet(h, toLogMap(byHabit.get(h.id) ?? []).get(today))).length;
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-4">
+        <ProgressRing value={due.length ? (done / due.length) * 100 : 0} size={52} stroke={5} color="var(--habits)" track="var(--habits-soft)">
+          <span className="text-[12px] font-semibold num" style={{ color: 'var(--habits-fg)' }}>{done}/{due.length}</span>
+        </ProgressRing>
         <div className="flex-1">
-          <Progress value={due.length ? done / due.length : 0} color="#3b82f6" label={t('habits.todayProgress')} />
+          <p className="text-sm font-medium">{t('habits.todayProgress')}</p>
+          <p className="text-xs muted">{due.length ? Math.round(done / due.length * 100) : 0}% {t('habits.complete')}</p>
         </div>
-        <span className="text-sm tabular-nums muted">
-          {done}/{due.length}
-        </span>
       </div>
       <ul className="space-y-1.5">
         {due.slice(0, 5).map((h) => {
@@ -85,10 +90,11 @@ export function HabitsWidget() {
           const s = computeStreak(h, lm, today, prefs.weekStart);
           return (
             <li key={h.id} className="flex items-center gap-3">
-              <span className="flex-1 truncate">{h.emoji ? `${h.emoji} ` : ''}{h.name}</span>
+              {h.emoji ? <span className="text-base shrink-0">{h.emoji}</span> : <span className="h-2 w-2 rounded-full shrink-0 mt-0.5" style={{ background: h.color }} />}
+              <span className="flex-1 truncate text-sm">{h.name}</span>
               {s.current > 0 && (
                 <span className="text-xs muted flex items-center gap-0.5 tabular-nums">
-                  <Flame size={12} className="text-orange-500" /> {s.current}
+                  <Flame size={11} className="text-orange-500" /> {s.current}
                 </span>
               )}
               <CheckIn h={h} date={today} value={lm.get(today)} />
@@ -393,18 +399,26 @@ export function HabitsPage() {
               const s = computeStreak(h, lm, today, prefs.weekStart);
               const sch = scheduleOn(h, today);
               return (
-                <li key={h.id} className="card p-3 sm:p-4">
+                <li key={h.id} className={cx('card p-3 sm:p-4 overflow-hidden relative', [7, 30, 100].includes(s.current) && 'shine')} style={{ borderLeftWidth: 3, borderLeftColor: h.color }}>
+                  {[7, 30, 100].includes(s.current) && <Confetti key={s.current} count={8} />}
                   <div className="flex items-center gap-3">
                     <button type="button" className="flex-1 min-w-0 text-start" onClick={() => setDetail(h.id)}>
-                      <span className="font-medium block truncate">
-                        <span className="inline-block h-2.5 w-2.5 rounded-full me-2 align-middle" style={{ background: h.color }} />
-                        {h.emoji ? `${h.emoji} ` : ''}
+                      <span className="font-medium block truncate flex items-center gap-2">
+                        {h.emoji ? (
+                          <span className="h-7 w-7 rounded-lg flex items-center justify-center text-base shrink-0" style={{ background: h.color + '20' }}>{h.emoji}</span>
+                        ) : (
+                          <span className="h-7 w-7 rounded-lg flex items-center justify-center shrink-0" style={{ background: h.color + '20' }}>
+                            <span className="h-2 w-2 rounded-full" style={{ background: h.color }} />
+                          </span>
+                        )}
                         {h.name}
                       </span>
-                      <span className="text-xs muted flex items-center gap-2 mt-0.5">
-                        <span className="flex items-center gap-0.5">
-                          <Flame size={12} className={s.current ? 'text-orange-500' : ''} /> {s.current} {t(`habits.unit.${s.unit}`)}
-                        </span>
+                      <span className="text-xs muted flex items-center gap-2 mt-1.5 ms-9">
+                        {s.current > 0 && (
+                          <span className="flex items-center gap-0.5 font-medium" style={{ color: s.current >= 30 ? '#f59e0b' : s.current >= 7 ? '#f97316' : 'var(--muted)' }}>
+                            <Flame size={12} /> {s.current} {t(`habits.unit.${s.unit}`)}
+                          </span>
+                        )}
                         <span>· {sch.type === 'weekly' ? t('habits.xPerWeek', { n: sch.perWeek }) : sch.days.length === 7 ? t('habits.daily') : sch.days.map((x) => names[x]).join(' ')}</span>
                         {h.reminder?.enabled && <Bell size={12} aria-label={t('habits.reminder')} />}
                       </span>
@@ -417,6 +431,7 @@ export function HabitsPage() {
                       {week.map((d) => {
                         const met = isMet(h, lm.get(d));
                         const sched = isScheduled(h, d) && d >= h.startDate;
+                        const isToday2 = d === today;
                         return (
                           <button
                             key={d}
@@ -424,8 +439,8 @@ export function HabitsPage() {
                             aria-label={`${date(d)}: ${met ? t('habits.done') : t('habits.notDone')}`}
                             aria-pressed={met}
                             onClick={() => (h.kind === 'check' ? setLog(h.id, d, met ? null : 1) : setDetail(h.id))}
-                            className={cx('flex-1 h-9 rounded-lg text-[11px] font-medium flex flex-col items-center justify-center', met ? 'text-white' : sched ? 'surface-2 muted' : 'muted opacity-50')}
-                            style={met ? { background: h.color } : undefined}
+                            className={cx('flex-1 h-9 rounded-lg text-[11px] font-medium flex flex-col items-center justify-center gap-0.5 press', met ? 'text-white' : sched ? 'surface-2 text-fg-2' : 'opacity-40')}
+                            style={met ? { background: h.color } : isToday2 ? { outline: `2px solid ${h.color}`, outlineOffset: -2 } : undefined}
                           >
                             {names[weekday(d)]}
                           </button>

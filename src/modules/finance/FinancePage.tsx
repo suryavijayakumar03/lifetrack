@@ -5,7 +5,7 @@ import { db } from '../../db/db';
 import type { Account, Category, Recurring, Transaction } from '../../db/types';
 import { useApp, useDraft } from '../../app/context';
 import { t } from '../../i18n';
-import { Badge, Button, Card, EmptyState, Field, IconButton, Input, Modal, PageHeader, Progress, Segmented, Select, Stat, Tabs, Textarea, cx } from '../../ui/kit';
+import { Badge, Button, Card, EmptyState, Field, IconButton, Input, Modal, PageHeader, Progress, Segmented, Select, Stat, Tabs, Textarea, cx, currencyFlag } from '../../ui/kit';
 import { useToast } from '../../ui/toast';
 import { accountBalance, budgetStatus, convertedTotal, filterTx, inMonth, spendingByCategory, spendingPace, summarize, type TxFilter } from './domain';
 import { deleteTransaction, ensureFinanceSeed, saveRecurring, saveTransaction, transactionsCSV, undoDeleteTransaction } from './repo';
@@ -67,31 +67,40 @@ export function PaceBanner({ compact }: { compact?: boolean }) {
 
 export function FinanceWidget() {
   const { txs, budgets, catMap } = useFinance();
-  const { today, money } = useApp();
+  const { today, money, prefs } = useApp();
   if (!txs) return null;
   const month = today.slice(0, 7);
   const sums = summarize(inMonth(txs, month));
+  // 6-month spending bar chart
+  const months6 = Array.from({ length: 6 }, (_, i) => addMonths(month + '-01', i - 5).slice(0, 7));
+  const spendingByMonth = months6.map((m) => summarize(inMonth(txs, m)).find((s) => s.currency === prefs.currency)?.expense ?? 0);
+  const maxSpend = Math.max(...spendingByMonth, 1);
   return (
-    <div className="space-y-3">
-      <p className="text-xs muted">{t('finance.thisMonth')}</p>
+    <div className="space-y-4">
       <PaceBanner compact />
       {sums.length === 0 && <p className="muted text-sm">{t('finance.widgetEmpty')}</p>}
       {sums.map((s) => (
-        <div key={s.currency} className="grid grid-cols-3 gap-2 text-sm">
-          <div>
-            <div className="muted text-xs">{t('finance.income')}</div>
-            <div className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{money(s.income, s.currency)}</div>
-          </div>
-          <div>
-            <div className="muted text-xs">{t('finance.expense')}</div>
-            <div className="font-semibold tabular-nums">{money(s.expense, s.currency)}</div>
-          </div>
-          <div>
-            <div className="muted text-xs">{t('finance.net')}</div>
-            <div className={cx('font-semibold tabular-nums', s.net < 0 && 'text-red-600')}>{money(s.net, s.currency, true)}</div>
-          </div>
+        <div key={s.currency} className="grid grid-cols-3 gap-2">
+          <Stat label={t('finance.income')} value={money(s.income, s.currency)} tone="success" icon={<TrendingUp size={14} />} />
+          <Stat label={t('finance.expense')} value={money(s.expense, s.currency)} />
+          <Stat label={t('finance.net')} value={money(s.net, s.currency, true)} tone={s.net < 0 ? 'danger' : 'success'} />
         </div>
       ))}
+      {spendingByMonth.some((v) => v > 0) && (
+        <div>
+          <p className="text-xs muted mb-2" aria-label={t('finance.sixMonthSpend')}>{t('finance.sixMonthSpend')}</p>
+          <div className="flex items-end gap-1 h-12" role="img" aria-label={t('finance.sixMonthSpend')}>
+            {spendingByMonth.map((v, i) => (
+              <div key={months6[i]} className="flex-1 flex flex-col justify-end h-full" title={money(v, prefs.currency)}>
+                <div
+                  className={cx('rounded-sm bar-fill grow-y', i === 5 ? 'opacity-100' : 'opacity-50')}
+                  style={{ height: `${Math.round((v / maxSpend) * 100)}%`, background: i === 5 ? 'var(--finance)' : 'var(--surface-3)', minHeight: v > 0 ? 3 : 0 }}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {(budgets ?? []).slice(0, 3).map((b) => {
         const spent = spendingByCategory(inMonth(txs, month), b.currency).get(b.categoryId) ?? 0;
         const st = budgetStatus(b.amountMinor, spent);
@@ -103,7 +112,7 @@ export function FinanceWidget() {
                 {money(spent, b.currency)} / {money(b.amountMinor, b.currency)}
               </span>
             </div>
-            <Progress value={st.ratio} color={catMap.get(b.categoryId)?.color} label={catMap.get(b.categoryId)?.name ?? ''} />
+            <Progress value={st.ratio} shift color={catMap.get(b.categoryId)?.color} label={catMap.get(b.categoryId)?.name ?? ''} />
           </div>
         );
       })}
@@ -450,15 +459,18 @@ function Accounts() {
         <Plus size={16} /> {t('finance.addAccount')}
       </Button>
       <ul className="card divide-y divide-[var(--border)]">
-        {accounts.map((a) => (
+        {accounts.map((a) => {
+          const bal = accountBalance(a, txs);
+          return (
           <li key={a.id} className={cx('flex items-center gap-3 px-4 py-3', a.archivedAt && 'opacity-60')}>
+            <span className="text-xl shrink-0 select-none" aria-hidden>{currencyFlag(a.currency)}</span>
             <div className="flex-1 min-w-0">
               <div className="font-medium truncate">{a.name}</div>
               <div className="text-xs muted">
                 {t(`finance.accType.${a.type}`)} · {a.currency} {a.archivedAt ? `· ${t('common.archived')}` : ''}
               </div>
             </div>
-            <span className="tabular-nums font-semibold">{money(accountBalance(a, txs), a.currency)}</span>
+            <span className={cx('tabular-nums font-semibold', bal < 0 && 'text-danger-fg')}>{money(bal, a.currency)}</span>
             <IconButton label={t('common.edit')} onClick={() => setEdit({ ...a, opening: formatMoneyInput(a.openingMinor, a.currency, decimalSep) })}>
               <Pencil size={16} />
             </IconButton>
@@ -466,7 +478,8 @@ function Accounts() {
               {a.archivedAt ? t('common.restore') : t('common.archive')}
             </Button>
           </li>
-        ))}
+          );
+        })}
       </ul>
       {edit && (
         <Modal open onClose={() => setEdit(null)} title={edit.id ? t('finance.editAccount') : t('finance.addAccount')} footer={<><Button onClick={() => setEdit(null)}>{t('common.cancel')}</Button><Button variant="primary" onClick={save}>{t('common.save')}</Button></>}>

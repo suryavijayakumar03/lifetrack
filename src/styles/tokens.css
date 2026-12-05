@@ -1,0 +1,170 @@
+/*
+ * LifeTrack design tokens.
+ * One source of truth for spacing, type, radius, elevation, motion and colour.
+ * Light is the base; `.dark` on <html> swaps the semantic colours and elevation.
+ */
+
+:root {
+  /* ── Spacing (4px base) ─────────────────────────────── */
+  --space-0: 0;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* ── Type scale ─────────────────────────────────────── */
+  --font-size-12: 0.75rem;
+  --font-size-14: 0.875rem;
+  --font-size-16: 1rem;
+  --font-size-18: 1.125rem;
+  --font-size-24: 1.5rem;
+  --font-size-32: 2rem;
+  --font-size-40: 2.5rem;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --leading-tight: 1.15;
+  --leading-snug: 1.35;
+  --leading-body: 1.6;
+  --tracking-display: -0.032em;
+  --tracking-heading: -0.022em;
+  --tracking-title: -0.012em;
+  --tracking-caps: 0.06em;
+
+  /* ── Radius ─────────────────────────────────────────── */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 28px;
+  --radius-full: 9999px;
+
+  /* ── Motion ─────────────────────────────────────────── */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+
+  /* ── Module accents (fill) / -fg (AA text on surface) / -soft (tint) ── */
+  --habits: #3b82f6;
+  --habits-fg: #1d4ed8;
+  --habits-soft: rgb(59 130 246 / 0.12);
+  --finance: #10b981;
+  --finance-fg: #047857;
+  --finance-soft: rgb(16 185 129 / 0.13);
+  --wedding: #f43f5e;
+  --wedding-fg: #be123c;
+  --wedding-soft: rgb(244 63 94 / 0.11);
+  --grocery: #f59e0b;
+  --grocery-fg: #b45309;
+  --grocery-soft: rgb(245 158 11 / 0.14);
+  --plan: #8b5cf6;
+  --plan-fg: #6d28d9;
+  --plan-soft: rgb(139 92 246 / 0.12);
+
+  /* ── Semantic status ────────────────────────────────── */
+  --success: #10b981;
+  --success-fg: #047857;
+  --success-soft: rgb(16 185 129 / 0.12);
+  --warning: #f59e0b;
+  --warning-fg: #b45309;
+  --warning-soft: rgb(245 158 11 / 0.14);
+  --danger: #ef4444;
+  --danger-fg: #b91c1c;
+  --danger-soft: rgb(239 68 68 / 0.11);
+
+  /* ── Neutrals (light) ───────────────────────────────── */
+  --bg: #f6f6f7;
+  --surface: #ffffff;
+  --surface-2: #f3f3f5;
+  --surface-3: #e9e9ed;
+  --border: #e5e5ea;
+  --border-strong: #d1d1d8;
+  --text: #111113;
+  --text-2: #3a3a42;
+  --muted: #5d5d68; /* 6.3:1 on white, 5.9:1 on --bg */
+  --faint: #9a9aa6; /* decoration only — never body text */
+  --accent: #4f46e5;
+  --accent-fg: #4338ca;
+  --accent-soft: rgb(79 70 229 / 0.1);
+  --on-accent: #ffffff;
+  --inverse: #111113;
+  --on-inverse: #fafafa;
+  --scrim: rgb(9 9 11 / 0.42);
+  --glass: rgb(255 255 255 / 0.78);
+
+  /* ── Elevation ──────────────────────────────────────── */
+  --shadow-0: none;
+  --shadow-1: 0 1px 2px rgb(17 17 19 / 0.04), 0 1px 1px rgb(17 17 19 / 0.02);
+  --shadow-2: 0 1px 2px rgb(17 17 19 / 0.04), 0 4px 12px -2px rgb(17 17 19 / 0.06);
+  --shadow-3: 0 2px 4px rgb(17 17 19 / 0.04), 0 12px 28px -6px rgb(17 17 19 / 0.12);
+  --shadow-4: 0 4px 8px rgb(17 17 19 / 0.05), 0 28px 64px -12px rgb(17 17 19 / 0.26);
+  --ring-inset: inset 0 0 0 1px rgb(255 255 255 / 0);
+
+  color-scheme: light;
+}
+
+.dark {
+  --habits: #60a5fa;
+  --habits-fg: #93c5fd;
+  --habits-soft: rgb(96 165 250 / 0.16);
+  --finance: #34d399;
+  --finance-fg: #6ee7b7;
+  --finance-soft: rgb(52 211 153 / 0.15);
+  --wedding: #fb7185;
+  --wedding-fg: #fda4af;
+  --wedding-soft: rgb(251 113 133 / 0.15);
+  --grocery: #fbbf24;
+  --grocery-fg: #fcd34d;
+  --grocery-soft: rgb(251 191 36 / 0.15);
+  --plan: #a78bfa;
+  --plan-fg: #c4b5fd;
+  --plan-soft: rgb(167 139 250 / 0.16);
+
+  --success: #34d399;
+  --success-fg: #6ee7b7;
+  --success-soft: rgb(52 211 153 / 0.14);
+  --warning: #fbbf24;
+  --warning-fg: #fcd34d;
+  --warning-soft: rgb(251 191 36 / 0.14);
+  --danger: #f87171;
+  --danger-fg: #fca5a5;
+  --danger-soft: rgb(248 113 113 / 0.14);
+
+  --bg: #0a0a0c;
+  --surface: #141417;
+  --surface-2: #1c1c20;
+  --surface-3: #26262b;
+  --border: #26262c;
+  --border-strong: #36363d;
+  --text: #f4f4f6;
+  --text-2: #d4d4da;
+  --muted: #a1a1ac; /* 7.4:1 on --surface */
+  --faint: #6b6b76;
+  --accent: #818cf8;
+  --accent-fg: #a5b4fc;
+  --accent-soft: rgb(129 140 248 / 0.16);
+  --on-accent: #0a0a0c;
+  --inverse: #f4f4f6;
+  --on-inverse: #111113;
+  --scrim: rgb(0 0 0 / 0.6);
+  --glass: rgb(20 20 23 / 0.78);
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px -2px rgb(0 0 0 / 0.4);
+  --shadow-3: 0 2px 4px rgb(0 0 0 / 0.4), 0 12px 28px -6px rgb(0 0 0 / 0.55);
+  --shadow-4: 0 4px 8px rgb(0 0 0 / 0.5), 0 28px 64px -12px rgb(0 0 0 / 0.7);
+  --ring-inset: inset 0 1px 0 rgb(255 255 255 / 0.04);
+
+  color-scheme: dark;
+}

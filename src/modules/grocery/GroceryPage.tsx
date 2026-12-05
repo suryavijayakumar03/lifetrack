@@ -7,9 +7,12 @@ import type { GroceryItem, GroceryList, GroceryTrip } from '../../db/types';
 import { useApp } from '../../app/context';
 import { useModules, PACK_COUNTRIES } from '../../app/store';
 import { t } from '../../i18n';
-import { Badge, Button, Card, EmptyState, Field, IconButton, Input, Modal, PageHeader, Select, Tabs, Textarea, cx } from '../../ui/kit';
+import { Badge, Button, Card, EmptyState, Field, IconButton, Input, Modal, PageHeader, ProgressRing, Select, Tabs, Textarea, cx } from '../../ui/kit';
 import { useToast } from '../../ui/toast';
 import { buildCatalogue, categoryName, displayName, packFor, searchCatalogue, PACKS, type Suggestion } from './catalogue';
+
+const CAT_COLORS: Record<string, string> = { produce: '#22c55e', dairy: '#3b82f6', meat: '#ef4444', bakery: '#f97316', beverages: '#06b6d4', snacks: '#f59e0b', frozen: '#818cf8', household: '#94a3b8', personal: '#ec4899', pantry: '#a16207', other: '#71717a' };
+function catDot(cat: string) { return CAT_COLORS[cat] ?? CAT_COLORS.other!; }
 import { addItem, changeListCountry, comparePrice, completeTrip, createList, duplicateList, groceryTotals, lastPrice, listAsCSV, listAsText, monthOverMonth, previewTripExpense, previousPrice, priceHistory, recordPrice, saveTripExpense, type FinancePreview } from './repo';
 import { allCurrencies, formatMoneyInput } from '../../core/money';
 import { UNIT_IDS, canConvert, convert, formatQuantity, parseQuantity, UNITS } from '../../core/units';
@@ -68,9 +71,14 @@ export function GroceryWidget() {
         const left = its.filter((i) => !i.checked).length;
         return (
           <li key={l.id}>
-            <Link to={`/grocery/${l.id}`} className="flex items-center justify-between rounded-xl surface-2 px-3 py-2.5 hover:opacity-90">
-              <span className="truncate">{l.name} <span className="text-xs muted">· {regionName(l.country)}</span></span>
-              <span className="text-sm tabular-nums muted">{t('grocery.left', { n: left })}</span>
+            <Link to={`/grocery/${l.id}`} className="flex items-center gap-3 rounded-xl surface-2 px-3 py-2.5 hover:opacity-90 press">
+              <div className="flex-1 min-w-0">
+                <span className="truncate text-sm font-medium block">{l.name}</span>
+                <div className="mt-1 h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--grocery-soft)' }}>
+                  <div className="h-full rounded-full transition-all" style={{ width: `${its.length ? Math.round((its.length - left) / its.length * 100) : 0}%`, background: 'var(--grocery)' }} />
+                </div>
+              </div>
+              <span className="text-xs tabular-nums text-muted shrink-0">{left > 0 ? t('grocery.left', { n: left }) : '✓'}</span>
             </Link>
           </li>
         );
@@ -499,10 +507,15 @@ export function GroceryListPage() {
         )}
       </div>
 
-      <div className="card p-3 mb-4 grid grid-cols-3 gap-2 text-sm sticky top-2 z-10 backdrop-blur-xl bg-[var(--surface)]/90">
-        <div><div className="muted text-xs">{t('grocery.progressLabel')}</div><div className="font-semibold tabular-nums">{tot.checked}/{tot.count}</div></div>
-        <div><div className="muted text-xs">{t('grocery.estimated')}</div><div className="font-semibold tabular-nums">{money(tot.estMinor, list.currency)}</div>{tot.unpricedEst > 0 && <div className="text-[11px] text-amber-700 dark:text-amber-400">{t('grocery.excludesUnpriced', { n: tot.unpricedEst })}</div>}</div>
-        <div><div className="muted text-xs">{t('grocery.actual')}</div><div className="font-semibold tabular-nums">{money(tot.actualMinor, list.currency)}</div>{tot.unpricedActual > 0 && <div className="text-[11px] text-amber-700 dark:text-amber-400">{t('grocery.excludesUnpriced', { n: tot.unpricedActual })}</div>}</div>
+      <div className="card p-3 mb-4 flex items-center gap-3 sticky top-2 z-10 backdrop-blur-xl bg-[var(--surface)]/90">
+        <ProgressRing value={tot.count ? (tot.checked / tot.count) * 100 : 0} size={44} stroke={4} color="var(--grocery)" track="var(--grocery-soft)">
+          <span className="text-[11px] font-semibold num" style={{ color: 'var(--grocery-fg)' }}>{tot.checked}</span>
+        </ProgressRing>
+        <div className="flex-1 grid grid-cols-3 gap-x-3 gap-y-0.5 text-sm">
+          <div><div className="muted text-xs">{t('grocery.progressLabel')}</div><div className="font-semibold tabular-nums">{tot.checked}/{tot.count}</div></div>
+          <div><div className="muted text-xs">{t('grocery.estimated')}</div><div className="font-semibold tabular-nums">{money(tot.estMinor, list.currency)}</div>{tot.unpricedEst > 0 && <div className="text-[11px] text-amber-700 dark:text-amber-400">{t('grocery.excludesUnpriced', { n: tot.unpricedEst })}</div>}</div>
+          <div><div className="muted text-xs">{t('grocery.actual')}</div><div className="font-semibold tabular-nums">{money(tot.actualMinor, list.currency)}</div>{tot.unpricedActual > 0 && <div className="text-[11px] text-amber-700 dark:text-amber-400">{t('grocery.excludesUnpriced', { n: tot.unpricedActual })}</div>}</div>
+        </div>
       </div>
 
       {items.length === 0 ? (
@@ -514,17 +527,23 @@ export function GroceryListPage() {
               <h2 id={`cat-${k}`} className="text-xs font-semibold uppercase tracking-wider muted mb-1.5 px-1">{categoryName(list.country, k)}</h2>
               <ul className="card divide-y divide-[var(--border)]">
                 {groups.get(k)!.map((i) => (
-                  <li key={i.id} className="flex items-center gap-3 px-3 py-2">
-                    <button type="button" role="checkbox" aria-checked={i.checked} aria-label={i.name} onClick={() => toggle(i)} className={cx('h-7 w-7 shrink-0 rounded-full border-2 flex items-center justify-center transition', i.checked ? 'bg-amber-500 border-amber-500 text-white' : 'hairline')}>
-                      {i.checked && <Check size={16} strokeWidth={3} />}
+                  <li key={i.id} className="flex items-center gap-3 px-3 py-2.5">
+                    <button type="button" role="checkbox" aria-checked={i.checked} aria-label={i.name} onClick={() => toggle(i)} className={cx('h-7 w-7 shrink-0 rounded-full border-2 flex items-center justify-center transition', i.checked ? 'border-transparent text-white pop' : 'hairline')} style={i.checked ? { background: catDot(i.category) } : undefined}>
+                      {i.checked && <Check size={14} strokeWidth={3} />}
                     </button>
-                    <button type="button" className="flex-1 min-w-0 text-start py-1" onClick={() => setEditing(i)}>
-                      <span className={cx('block truncate', i.checked && 'line-through muted')} dir={isRTLText(i.name) ? 'rtl' : 'auto'}>{i.name}</span>
-                      <span className="text-xs muted">{formatQuantity(i.qty, prefs.numberLocale)} {t(`unit.${i.unit}`)}{i.brand ? ` · ${i.brand}` : ''}{i.notes ? ` · ${i.notes}` : ''}</span>
+                    <button type="button" className="flex-1 min-w-0 text-start py-0.5" onClick={() => setEditing(i)}>
+                      <span className="flex items-center gap-2">
+                        <span className="h-2 w-2 rounded-full shrink-0" style={{ background: catDot(i.category) }} />
+                        <span className={cx('truncate', i.checked && 'line-through text-muted')} dir={isRTLText(i.name) ? 'rtl' : 'auto'}>{i.name}</span>
+                        <span className="text-xs rounded-md px-1.5 py-0.5 surface-2 text-muted tabular-nums shrink-0">{formatQuantity(i.qty, prefs.numberLocale)} {t(`unit.${i.unit}`)}</span>
+                      </span>
+                      {(i.brand || i.notes) && <span className="text-xs muted block mt-0.5 ms-4">{[i.brand, i.notes].filter(Boolean).join(' · ')}</span>}
                     </button>
-                    <span className="text-sm tabular-nums text-end">
-                      {i.actualMinor !== undefined ? money(i.actualMinor, list.currency) : i.estMinor !== undefined ? <span className="muted">~{money(i.estMinor, list.currency)}</span> : null}
-                    </span>
+                    {(i.actualMinor !== undefined || i.estMinor !== undefined) && (
+                      <span className="text-xs tabular-nums text-end shrink-0 muted">
+                        {i.actualMinor !== undefined ? money(i.actualMinor, list.currency) : <span>~{money(i.estMinor!, list.currency)}</span>}
+                      </span>
+                    )}
                     <IconButton label={t('common.delete')} onClick={async () => { await db.groceryItems.delete(i.id); toast(t('common.deleted'), { undo: () => db.groceryItems.put(i).then(() => {}) }); }}><Trash2 size={16} /></IconButton>
                   </li>
                 ))}
